@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="tr" data-theme="modern" data-input="key">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ties Tweaker Konsol</title>
+<script src="js/own.js"></script>
+<script src="js/boot.js"></script>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/bench.css">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/modern.css">
+<link rel="stylesheet" href="css/frame.css">
+<link rel="stylesheet" href="css/music.css">
+<link rel="stylesheet" href="css/console.css">
+</head>
+<body class="con booting">
+<div class="scene" id="scene">
+  <div class="bgs" id="bg" aria-hidden="true"></div>
+  <header class="ctop">
+    <span class="mark" aria-hidden="true"></span>
+    <nav class="ctabs" id="tabs" aria-label="Bölümler"><kbd class="pad-only">LB</kbd><button type="button" data-f data-tab="games">Oyunlar</button><button type="button" data-f data-tab="music">Müzik</button><button type="button" data-f data-tab="apps">Uygulamalar</button><button type="button" data-f data-tab="web">Tarayıcı</button><button type="button" data-f data-tab="quick">Ayarlar</button><kbd class="pad-only">RB</kbd></nav>
+    <div class="cinfo"><span id="song"></span><span id="ping"></span><span id="bat"></span><b id="clock"></b></div>
+  </header>
+  <main class="stage-area" id="stage">
+    <section class="sec" id="s-games" data-name="Oyunlar"></section>
+    <section class="sec" id="s-music" data-name="Müzik" hidden></section>
+    <section class="sec" id="s-apps" data-name="Uygulamalar" hidden></section>
+    <section class="sec" id="s-web" data-name="Tarayıcı" hidden></section>
+    <section class="sec" id="s-quick" data-name="Ayarlar" hidden></section>
+  </main>
+  <footer class="chints" id="hints" aria-hidden="true"></footer>
+  <div class="launch" id="launch" hidden role="status"></div>
+</div>
+<div class="boot" id="boot" aria-hidden="true"></div>
+<div id="themeOverlay" class="theme-overlay" aria-hidden="true"></div>
+<div id="themeStatus" class="sr" role="status"></div><span id="lookName" hidden></span>
+<div id="toast" class="toast" role="status"></div>
+<script src="js/core.js"></script>
+<script src="js/mark.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/logos.js"></script>
+<script src="js/music.js"></script>
+<script src="js/theme.js"></script>
+<script src="js/nav.js"></script>
+<script src="js/intro.js"></script>
+<script src="js/console.js"></script>
+</body>
+</html>

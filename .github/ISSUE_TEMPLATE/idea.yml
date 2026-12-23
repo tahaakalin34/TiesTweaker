@@ -1,0 +1,11 @@
+name: Idea / Fikir
+description: A feature, tweak or theme you would like / Olmasını istediğin bir şey
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes: { label: "Your idea / Fikrin" }
+    validations: { required: true }
+  - type: textarea
+    id: source
+    attributes: { label: "For a tweak: source or measurement / Ayar öneriyorsan kaynağı ya da ölçümü" }

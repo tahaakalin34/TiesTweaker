@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="tr" data-clicks data-theme="modern">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ties Tweaker</title>
+<script src="js/own.js"></script>
+<script src="js/boot.js"></script>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/bench.css">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/modern.css">
+<link rel="stylesheet" href="css/frame.css">
+<link rel="stylesheet" href="css/music.css">
+<link rel="stylesheet" href="css/receipt.css">
+<link rel="stylesheet" href="css/side.css">
+<link rel="stylesheet" href="css/trial.css">
+<link rel="stylesheet" href="css/extra.css">
+</head>
+<body class="framed">
+<div class="tbar" data-tauri-drag-region>
+  <span class="logo" data-tauri-drag-region><span class="mark" aria-hidden="true"></span><b>Ties Tweaker</b></span>
+  <span class="tb-live" id="tbLive" role="status" data-tauri-drag-region></span>
+  <span class="tb-fill" data-tauri-drag-region></span>
+  <div class="tb-music" id="tbMusic"><button type="button" class="tb-btn" aria-expanded="false" aria-controls="side" aria-label="Oynatıcı"><span id="tbArt" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5h11v11"/><path class="k f" d="M4 15h5v5H4zM15 13h5v5h-5z"/></svg><span id="tbSong"></span></button></div>
+  <button type="button" class="tb-btn" id="tbConsole" title="Konsol modu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V4h5M21 9V4h-5M3 15v5h5M21 15v5h-5"/><path class="k f" d="M9 9h6v6H9z"/></svg><span>Konsol</span></button>
+  <span class="tb-win"><button type="button" data-win="minimize" aria-label="Küçült"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 5h8"/></svg></button><button type="button" data-win="toggleMaximize" aria-label="Büyüt"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1h8v8H1z"/></svg></button><button type="button" data-win="close" aria-label="Kapat"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8"/></svg></button></span>
+</div>
+<div class="view" id="view">
+<div class="wrap">
+  <header class="top">
+    <nav class="nav" id="nav" aria-label="Bölümler">
+      <a href="#checkup" title="Check-up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M7.500 7v10M16.500 7v10M21 10v4"/><path class="k" d="M12 3v18"/></svg><span>Check-up</span></a>
+      <a href="#bench" title="Tweak Tezgâhı"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v8M6 17v4M18 3v3M18 12v9"/><path class="k f" d="M3 11h6v6H3zM15 6h6v6h-6z"/></svg><span>Tweak Tezgâhı</span></a>
+      <a href="#hardware" title="Donanım"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6zM9 2.500V6M15 2.500V6M9 18v3.500M15 18v3.500M2.500 9H6M2.500 15H6M18 9h3.500M18 15h3.500"/><path class="k f" d="M10 10h4v4h-4z"/></svg><span>Donanım</span></a>
+      <a href="#games" title="Oyunlar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6.500h12l3.500 11h-4L14.500 14h-5l-3 3.500h-4zM8.500 8.500v3.500M6.750 10.250h3.500"/><path class="k f" d="M14.250 8.750h3v3h-3z"/></svg><span>Oyunlar</span></a>
+      <a href="#clips" title="Klipler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 6h13v12h-13zM15.500 10.500l6-3v9l-6-3"/><path class="k f" d="M6 9.500h5v5H6z"/></svg><span>Klipler</span></a>
+      <a href="#sessions" title="Seans Fişleri"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3h14v18l-3.500-2.500L12 21l-3.500-2.500zM8.500 12h7M8.500 15h4"/><path class="k f" d="M8.500 6h7v3h-7z"/></svg><span>Seans Fişleri</span></a>
+      <a href="#proof" title="Kanıt Makinesi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 21h19M5 12.500h5V21M5 21v-8.500"/><path class="k f" d="M14 4h5v17h-5z"/></svg><span>Kanıt Makinesi</span></a>
+      <a href="#ram" title="Akıllı RAM"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 7h19v10h-19zM5.500 17v3M10 17v3M14 17v3M18.500 17v3"/><path class="k f" d="M6 10h4v4H6z"/></svg><span>Akıllı RAM</span></a>
+      <a href="#startup" title="Açılış Programları"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 4h19v13.500h-19zM8 21h8M12 17.500V21"/><path class="k f" d="M9.750 7.250v7l5.500-3.500z"/></svg><span>Açılış</span></a>
+      <a href="#lag" title="Lag Azaltıcı"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.500 12h4M17.500 12h4M6.500 7v10M17.500 7v10"/><path class="k" d="M10.200 12V4M13.800 12v8"/></svg><span>Lag Azaltıcı</span></a>
+      <a href="#themes" title="Temalar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 9h18"/><path class="k f" d="M6 12.500h5v4H6z"/></svg><span>Temalar</span></a>
+      <a href="#community" title="Topluluk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19v-3l3-2h6l3 2v3M6 5.500h6v5.500H6zM16 6h3.500v4.500H16M17.500 14l3.500 2v3"/><path class="k f" d="M7.500 7h3v2.500h-3z"/></svg><span>Topluluk</span></a>
+      <a href="#badges" title="Rozetler"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l7 4v7l-7 4-7-4v-7zM8 16v5.500l4-2 4 2V16"/><path class="k f" d="M9.500 7.500h5v5h-5z"/></svg><span>Rozetler</span></a>
+      <a href="#log" title="Tamirci Günlüğü"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6H21M9.500 12H21M9.500 18H21M3 12h3.500M3 18h3.500"/><path class="k f" d="M3 4h3.500v4H3z"/></svg><span>Tamirci Günlüğü</span></a>
+      <a href="#settings" title="Ayarlar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.700l8 4.650v9.300l-8 4.650-8-4.650v-9.300z"/><path class="k f" d="M9.500 9.500h5v5h-5z"/></svg><span>Ayarlar</span></a>
+    </nav>
+    <div class="looker"><button type="button" aria-label="Tema seç" aria-haspopup="true"><i class="chipdot"></i><span id="lookName"></span></button><div class="fly"><div class="picker"></div></div></div>
+  </header>
+  <main id="main"></main>
+</div>
+</div>
+<div id="themeOverlay" class="theme-overlay" aria-hidden="true"></div>
+<div id="themeStatus" class="sr" role="status"></div>
+<script src="js/core.js"></script>
+<script src="js/mark.js"></script>
+<script src="js/theme.js"></script>
+<script src="js/checkup.js"></script>
+<script src="js/trial.js"></script>
+<script src="js/bench.js"></script>
+<script src="js/startup.js"></script>
+<script src="js/log.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/games.js"></script>
+<script src="js/proof.js"></script>
+<script src="js/receipt.js"></script>
+<script src="js/sessions.js"></script>
+<script src="js/hardware.js"></script>
+<script src="js/ram.js"></script>
+<script src="js/lag.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/logos.js"></script>
+<script src="js/music.js"></script>
+<script src="js/tbar.js"></script>
+<script src="js/side.js"></script>
+<script src="js/accounts.js"></script>
+<script src="js/welcome.js"></script>
+<script src="js/finder.js"></script>
+<script src="js/clips.js"></script>
+<script src="js/badges.js"></script>
+<script src="js/themes.js"></script>
+<script src="js/mix.js"></script>
+<script src="js/setup.js"></script>
+<script src="js/app.js"></script>
+<div class="toast" id="toast" role="status"></div>
+</body>
+</html>

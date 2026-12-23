@@ -1,0 +1,32 @@
+# A tag like v0.9.3 builds the exe from this very code and puts it on the Releases page.
+name: release
+on:
+  push: { tags: ["v*"] }
+permissions: { contents: write, id-token: write, attestations: write }
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults: { run: { shell: bash } }
+    env: { TAG: "${{ github.ref_name }}", GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - name: The tag matches the version in the code
+        run: |
+          grep -qx "version = \"${TAG#v}\"" app/Cargo.toml
+          grep -q "\"version\": \"${TAG#v}\"" app/tauri.conf.json
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test --locked
+      - run: cargo build --release --locked -p ties-tweaker
+      - name: Name it and write its fingerprint
+        run: |
+          mkdir out && cp target/release/ties-tweaker.exe out/TiesTweaker.exe
+          cd out && sha256sum TiesTweaker.exe > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@v3
+        with: { subject-path: out/TiesTweaker.exe }
+      - name: Publish
+        run: |
+          awk -v v="## ${TAG#v}" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
+          cat .github/release-footer.md >> notes.md
+          gh release create "$TAG" out/TiesTweaker.exe out/SHA256SUMS.txt --title "Ties Tweaker ${TAG#v}" --notes-file notes.md

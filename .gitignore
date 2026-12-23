@@ -1,0 +1,12 @@
+target/
+app/gen/
+node_modules/
+.wrangler/
+.dev.vars
+# Built programs belong on the Releases page. PresentMon is the one we ship inside.
+*.exe
+!app/bin/PresentMon.exe
+eski-surumler/
+# Working notes
+docs/PLAN.md
+.claude/

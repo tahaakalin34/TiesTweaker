@@ -1,0 +1,9 @@
+name = "ties-tweaker"
+main = "worker.js"
+compatibility_date = "2026-09-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ties-tweaker"
+# Ties Tweaker'ın kendi veritabanı. Kendi sunucunu kuruyorsan numarayı BURAYA-NUMARA yap, kur.ps1 seninkini yazar.
+database_id = "c70e91d9-c83d-4f99-960a-5b52fb404788"

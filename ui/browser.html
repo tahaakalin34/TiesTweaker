@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="tr" data-theme="modern">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ties Tarayıcı</title>
+<script src="js/own.js"></script>
+<script src="js/boot.js"></script>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/bench.css">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/modern.css">
+<link rel="stylesheet" href="css/frame.css">
+<link rel="stylesheet" href="css/browser.css">
+</head>
+<body class="webbar">
+<div class="tbar" data-tauri-drag-region>
+  <span class="logo" data-tauri-drag-region><span class="mark" aria-hidden="true"></span></span>
+  <div class="wtabs" id="tabs" role="tablist" aria-label="Sekmeler"></div>
+  <button type="button" class="tb-btn wnew" data-do="new" aria-label="Yeni sekme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <span class="tb-fill" data-tauri-drag-region></span>
+  <span class="tb-win"><button type="button" data-do="min" aria-label="Küçült"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 5h8"/></svg></button><button type="button" data-do="max" aria-label="Büyüt"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1h8v8H1z"/></svg></button><button type="button" data-win="close" data-do="quit" aria-label="Kapat"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8"/></svg></button></span>
+</div>
+<form class="wrow" id="row">
+  <button type="button" class="tb-btn" data-do="back" aria-label="Geri"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5l-7 7 7 7"/></svg></button>
+  <button type="button" class="tb-btn" data-do="forward" aria-label="İleri"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 5l7 7-7 7"/></svg></button>
+  <button type="button" class="tb-btn" data-do="reload" aria-label="Yenile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v5h-5M18.500 9.500A7.500 7.500 0 1 0 19.500 13"/></svg></button>
+  <input type="text" id="addr" spellcheck="false" autocomplete="off" aria-label="Adres ya da arama" placeholder="Adres yaz ya da ara">
+  <span class="wstate" id="state" role="status"></span>
+  <button type="button" class="tb-btn wblock" id="block"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v5.500c0 4.700-3.300 8-8 9.500-4.700-1.500-8-4.800-8-9.500V6z"/><path class="k f" d="M8.500 10.500h7v3h-7z"/></svg><span></span></button>
+  <button type="button" class="tb-btn wpop" data-do="pop" aria-label="Oyunun üstünde küçük pencerede aç" title="Oyunun üstünde küçük pencerede aç"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3z"/><path class="k" d="M12 11.500h6.500V16H12z"/></svg></button>
+  <button type="button" class="tb-btn wback" data-do="hide">Konsola dön</button>
+</form>
+<div id="toast" class="toast"></div>
+<script src="js/core.js"></script>
+<script src="js/mark.js"></script>
+<script src="js/browser.js"></script>
+</body>
+</html>

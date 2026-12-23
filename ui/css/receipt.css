@@ -1,0 +1,90 @@
+/* Seans Fişi. Retro themes: paper torn off a till, printed line by line. Basic: a black strip between hairlines, the FPS drawn with the ruler. */
+.slip{--edge:9px;position:relative;width:100%;max-width:360px;padding:26px 26px 22px;color:var(--text);font:400 15px/1.45 var(--f-ui);font-variant-numeric:tabular-nums}
+.slip header{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:2px dashed var(--dash)}
+.slip header .mark{width:26px}
+.slip header b{font-weight:600}
+.slip header span:last-child{margin-left:auto;color:var(--soft);font-size:14px}
+.slip h2{margin:14px 0 2px;font:400 32px/1.05 var(--f-display);overflow-wrap:anywhere}
+.slip p{margin:0}
+.slip .when{color:var(--soft);font-size:14px}
+.slip .slow{margin-top:12px;padding:6px 0 6px 12px;border-left:4px solid var(--bad);color:var(--bad);font-weight:600}
+.slip dl{margin:14px 0 0;padding-top:12px;border-top:2px dashed var(--dash);display:grid;gap:7px}
+.slip dl div{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.slip dt{color:var(--soft);min-width:0}
+.slip dt small{display:block;color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}
+.slip dd{margin:0;font-weight:600;font-size:17px;white-space:nowrap}
+.slip figure{margin:14px 0 0;padding-top:14px;border-top:2px dashed var(--dash)}
+.fbars{display:flex;align-items:flex-end;gap:2px;height:54px}
+.fbars i{flex:1;height:var(--h);min-height:2px;background:var(--text)}
+.slip figcaption,.slip footer{color:var(--muted);font-size:13px}
+.slip figcaption{margin-top:6px}
+.slip footer{display:block;text-align:left;text-transform:none;letter-spacing:0;font-family:var(--f-ui);margin-top:14px;padding-top:12px;border-top:2px dashed var(--dash)}
+/* Pixelify's 5, 7 and S look alike. Where the number is the point, the other pixel font takes over. */
+[data-theme]:not([data-theme="modern"]) :is(.slip dd,.slip .slow,.slip .when,.slip header span:last-child,.slip footer,.slip figcaption,.slips span+span,.slips small,.trend figcaption,.drop .nums dd,.drop .nums small,.drop h2,.changed span){font-family:var(--f-label);letter-spacing:0;text-transform:uppercase}
+[data-theme]:not([data-theme="modern"]) :is(.slip dd,.slip .slow){font-size:15px;font-weight:400}
+[data-theme]:not([data-theme="modern"]) :is(.slip .when,.slip header span:last-child,.slip footer,.slip figcaption){font-size:12px}
+[data-theme]:not([data-theme="modern"]) .drop h2{font-size:20px;line-height:1.3}
+/* paper: a zigzag top and bottom; the shadow follows the teeth */
+[data-theme]:not([data-theme="modern"]) :is(#slip){filter:drop-shadow(4px 4px 0 var(--sh))}
+[data-theme]:not([data-theme="modern"]) .slip{background:var(--card);
+  -webkit-mask:conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) top/16px 51% repeat-x,conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/16px 51% repeat-x}
+[data-theme="modern"] .slip{background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+[data-theme="modern"] .slip :is(header,dl,figure,footer){border-width:1px;border-style:solid;border-color:var(--dash);border-left:0;border-right:0}
+[data-theme="modern"] .slip header{border-top:0}
+[data-theme="modern"] .slip :is(dl,figure,footer){border-bottom:0}
+[data-theme="modern"] .slip h2{font-size:25px;font-weight:600;font-stretch:125%;letter-spacing:-.02em;line-height:1.15}
+[data-theme="modern"] .slip .slow{border-left-width:2px}
+[data-theme="modern"] .fbars{background:linear-gradient(90deg,var(--a2),var(--a1));gap:0}
+/* the ruler itself: what is above a line is covered with the ground */
+[data-theme="modern"] .fbars i{height:auto;align-self:stretch;min-width:0;background:linear-gradient(var(--card) calc(100% - var(--h)),transparent 0),linear-gradient(90deg,transparent 40%,var(--card) 40%)}
+.printing .slip{animation:print 1.5s steps(26) both}
+[data-theme="modern"] .printing .slip{animation:print .7s cubic-bezier(.2,.7,.2,1) both}
+@keyframes print{from{clip-path:inset(0 -10px 100% -10px);transform:translateY(24px)}to{clip-path:inset(0 -10px -10px -10px);transform:none}}
+
+/* page */
+.till{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:28px 48px;align-items:start;margin-top:26px}
+.roll{position:sticky;top:24px}
+.roll .bar{margin:22px 0 0}
+.slips>li{padding:0 !important}
+.slips button{width:100%;display:flex;justify-content:space-between;gap:16px;padding:13px 18px;border:0;background:none;color:var(--text);font:400 15px/1.35 var(--f-ui);text-align:left;cursor:pointer;font-variant-numeric:tabular-nums}
+.slips button span{min-width:0;overflow-wrap:anywhere}
+.slips button span+span{text-align:right;white-space:nowrap}
+.slips b{font-weight:600}
+.slips small{display:block;color:var(--muted);font-size:13px}
+.slips button:hover{background:var(--field)}
+.slips .on button{background:var(--field);box-shadow:inset 4px 0 0 var(--accent)}
+[data-theme="modern"] .slips .on button{box-shadow:inset 2px 0 0 var(--a1)}
+.slips .more{justify-content:center;color:var(--link)}
+.past .field{margin-bottom:18px}
+.trend{margin:0 0 20px}
+.trend>div{display:flex;align-items:flex-end;gap:3px;height:88px}
+.trend button{flex:0 1 18px;height:var(--h);min-width:4px;padding:0;border:0;background:var(--muted);cursor:pointer}
+.trend button:hover{background:var(--soft)}
+.trend button[aria-pressed=true]{background:var(--accent)}
+.trend figcaption{margin-top:8px;color:var(--muted);font-size:13px}
+.notice{display:flex;align-items:center;justify-content:space-between;gap:14px 28px;flex-wrap:wrap;margin-bottom:22px}
+.notice>div{flex:1 1 320px}.notice h2{margin:0 0 4px}.notice p{margin:0;color:var(--soft);max-width:70ch}
+.drop{margin-bottom:22px}
+.drop h2{margin:0 0 6px;color:var(--bad)}
+[data-theme="modern"] .drop h2{font-size:21px;letter-spacing:-.015em}
+.drop h3{margin:0 0 8px}
+.drop>p{margin:0 0 16px;max-width:70ch}
+.drop .bar{margin:0}
+.changed{list-style:none;margin:0 0 14px;padding:0;max-width:640px}
+.changed li{display:flex;justify-content:space-between;gap:4px 24px;flex-wrap:wrap;padding:9px 0;border-top:1px solid var(--dash)}
+.changed b{font-weight:600}.changed span{color:var(--soft)}.changed i{font-style:normal;color:var(--muted)}
+.nav .has-alarm::after{content:"";flex:none;width:8px;height:8px;margin-left:auto;background:var(--bad)}
+[data-nav=rail] .nav .has-alarm::after{position:absolute;top:8px;right:14px}
+[data-nav=rail] .nav a{position:relative}
+@media (max-width:1080px){.till{grid-template-columns:1fr}.roll{position:static;order:-1}}
+
+/* its own small window in the corner */
+.corner-slip{margin:0;padding:12px 20px 20px 12px;background:transparent !important;overflow:hidden;width:380px;box-sizing:border-box;transition:opacity .25s,transform .25s}
+.corner-slip::before,.corner-slip::after{display:none !important}
+.corner-slip #slip:not(.printing){visibility:hidden}
+.corner-slip .slip{max-width:none}
+.corner-slip .bar{margin:12px 0 0;justify-content:flex-end;animation:rise .3s .5s both}
+.corner-slip .bar .btn:not(.btn--primary){background:var(--card)}
+.corner-slip.leaving{opacity:0;transform:translateY(16px)}
+@keyframes rise{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.printing .slip,.corner-slip .bar{animation:none}}

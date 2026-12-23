@@ -1,0 +1,18 @@
+name: Bug / Hata
+description: Something does not work / Bir şey çalışmıyor
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: "What happened? / Ne oldu?", description: "What did you do, what did you expect? / Ne yaptın, ne olmasını bekliyordun?" }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: "Version / Sürüm", description: "Ayarlar > Hakkında", placeholder: "0.9.3" }
+    validations: { required: true }
+  - type: input
+    id: pc
+    attributes: { label: "Windows and graphics card / Windows ve ekran kartı", placeholder: "Windows 11, RTX 3060" }
+  - type: textarea
+    id: more
+    attributes: { label: "Pictures / Resimler", description: "Hide personal details first. / Önce kişisel bilgilerini kapat." }

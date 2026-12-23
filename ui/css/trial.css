@@ -1,0 +1,37 @@
+/* Tests, startup programs and settings with a value */
+.trials{display:grid;gap:18px}
+.trial{position:relative;margin:0}
+.trial h3{margin:0;padding-right:170px}
+.trial>p{margin:0 0 10px;max-width:66ch;line-height:1.5}
+.trial .nums{margin:18px 0 14px}
+.trial .bar{margin:16px 0 0}
+.trial .meter{margin:14px 0 4px}
+.stages{list-style:none;display:flex;gap:6px;margin:16px 0 18px;padding:0}
+.stages li{flex:1;padding-top:16px;font-size:14px;color:var(--muted);background:linear-gradient(var(--dash),var(--dash)) top/100% 8px no-repeat}
+.stages .past{color:var(--soft);background-image:linear-gradient(var(--accent),var(--accent))}
+.stages [aria-current]{color:var(--text);font-weight:600;background:linear-gradient(90deg,var(--accent) 50%,var(--dash) 50%) top/12px 8px repeat-x}
+[data-theme="modern"] .stages li{position:relative;background:none}
+[data-theme="modern"] .stages li::before{content:"";position:absolute;inset:0 0 auto;height:8px;background:var(--off);-webkit-mask:var(--lines);mask:var(--lines)}
+[data-theme="modern"] .stages :is(.past,[aria-current])::before{background:linear-gradient(90deg,var(--a2),var(--a1))}
+[data-theme="modern"] .stages [aria-current]::before{animation:stage 1.4s steps(6) infinite alternate}
+@keyframes stage{from{background-size:20% 100%;background-repeat:no-repeat}to{background-size:100% 100%;background-repeat:no-repeat}}
+[data-theme="modern"] .trials>.trial{padding:18px 0 0}
+[data-theme="modern"] .trials>.trial+.trial{border-top:1px solid var(--dash)}
+[data-theme="modern"] .trial .stamp{top:18px;right:0}
+.ask p{margin:0 0 10px} .ask select{width:100%;margin-top:4px}
+.ask .bar{flex-wrap:wrap}
+.rows .pick{flex-wrap:wrap}
+.rows .dial{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;max-width:100%}
+.dial input[type=number]{width:112px}
+.boot>li{display:grid;grid-template-columns:36px minmax(0,1fr) 84px auto;gap:6px 18px}
+.boot .face{width:32px;height:32px;display:grid;place-items:center;overflow:hidden}
+.boot .face img{width:32px;height:32px;object-fit:contain}
+.boot .face i{font:600 15px/1 var(--f-ui);font-style:normal;color:var(--muted);width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--line);border-radius:min(var(--radius,6px),8px)}
+.boot .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--soft)}
+.boot .msg:empty{display:none}
+@media (prefers-reduced-motion:reduce){[data-theme="modern"] .stages [aria-current]::before{animation:none}}
+@media (max-width:640px){.boot>li{grid-template-columns:36px minmax(0,1fr) auto}.boot .n{display:none}.stages li{font-size:12px}.trial h3{padding-right:0}.trial .stamp{position:static;display:inline-block;margin-bottom:12px}.rows .dial{justify-content:flex-start}}
+#mhzbar,#bootsum{display:block;margin:0 0 20px}
+#bootsum{margin:0}
+.trial:has(.stamp) .stages{margin-top:30px}
+#cool .pick,.dial .pick{flex-wrap:wrap;max-width:100%}

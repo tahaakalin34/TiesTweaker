@@ -438,7 +438,7 @@ fn main() {
         driver::hardware, driver::driver_check, driver::driver_download, driver::driver_cancel, driver::driver_install, driver::driver_delete, driver::driver_page,
         tools::ram_view, tools::ram_status, tools::ram_close, tools::ram_empty, tools::ram_cache, tools::net_idle, tools::net_load, tools::net_speed, tools::net_regions, tools::net_busy, tools::wifi_steady, tools::pulse,
         media::media_now, media::media_choose, media::media_art, media::media_do, pull::media_pull, outside::outside_open, outside::outside_front, find::find_programs, find::program_face, media::mixer, media::set_volume, apps::list_apps, apps::app_icon, apps::launch_app,
-        browser::web_open, spot::spot_open, spot::spot_go, spot::spot_search, spot::spot_play, spot::spot_more, spot::spot_rest, spot::spot_cover, browser::dock_open, browser::dock_tab, browser::dock_place, browser::dock_paint, accounts::accounts, accounts::accounts_from, browser::dock_do, browser::dock_state, browser::web_do, browser::web_state, browser::web_forget, browser::pop_open, browser::pop_do, browser::pop_state, input::hotkeys, input::hotkey_try, input::hotkeys_rest, default_prefs,
+        browser::web_open, spot::spot_open, spot::spot_saved, spot::spot_warm, spot::spot_go, spot::spot_search, spot::spot_play, spot::spot_more, spot::spot_rest, spot::spot_cover, browser::dock_open, browser::dock_tab, browser::dock_place, browser::dock_paint, accounts::accounts, accounts::accounts_from, browser::dock_do, browser::dock_state, browser::web_do, browser::web_state, browser::web_forget, browser::pop_open, browser::pop_do, browser::pop_state, input::hotkeys, input::hotkey_try, input::hotkeys_rest, default_prefs,
         screens::console_open, screens::console_ready, screens::console_close, screens::overlay_ready, screens::overlay_open, screens::overlay_close, screens::hud_ready,
         cloud::cloud_ready, cloud::cloud_list, cloud::cloud_share, cloud::cloud_like, cloud::cloud_drop, cloud::cloud_report, cloud::cloud_me,
         clips::clips_view, clips::clip_save, clips::clip_cost, clips::clip_rename, clips::clip_delete, clips::clip_cut, clips::clip_show, clips::clip_folder, clips::clip_copy, care::heat_now, set_sounds, rosette::badges, rosette::theme_made]);
@@ -453,6 +453,7 @@ fn main() {
         .setup(move |app| {
             host::tray(app)?;
             std::thread::spawn(guest::sweep);
+            if !quiet() { let a = app.handle().clone(); std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_secs(20)); browser::renew(&a); }); }
             host::listen(app.handle().clone());
             watch::start(app.handle().clone());
             input::start(app.handle().clone());

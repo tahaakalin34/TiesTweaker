@@ -78,6 +78,7 @@ Biten ve sırada olan her şey. İşaretsiz satırlar henüz yok, birini yapmak 
 - [x] Oturumlar: tanıtımdan sonra bir kez izin ister. Firefox ve akrabalarından sadece bu sitelerin çerezleri kopyalanır. Edge, Chrome gibi oturumlarını kilitleyen tarayıcılarda kilide dokunulmaz: siteyi o tarayıcının kendisi, açık hesapla, overlay'in çerçevesinde gösterir
 - [x] Spotify panelin içinde kendi görünümümüzle: çalan şarkı, çalma listeleri, şarkılar, arama. Seçilen tarayıcı Spotify sayfasını görünmeden çalıştırır; pencere ya da sekme çıkmaz. Yan oynatıcıda ve konsolda da aynı
 - [x] Spotify kartında karışık çalma, tekrar (kapalı, liste, tek şarkı) ve Spotify'ın kendi sesi; kapağın renkleri panele çerçevesiz yayılır
+- [x] Spotify listeleri son hâliyle anında gelir, sayfa arkada hazırlanır; sessiz kalan YouTube, Kick ve Twitch sayfası 10 dakika hazır bekler
 - [x] Discord overlay'de: kullanıcının kendi Discord penceresi çerçeveye gelir, kapatınca yerine döner
 
 ### Klipler

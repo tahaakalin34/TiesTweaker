@@ -5,13 +5,13 @@ use ties_core::lang::{tf, tr};
 use crate::{accounts, apps, browser, lock, media, outside, Prefs};
 use std::{os::windows::process::CommandExt, path::Path, sync::{atomic::{AtomicBool, AtomicIsize, Ordering::Relaxed}, Mutex}, time::{Duration, Instant}};
 use tauri::{AppHandle, Manager, Url};
-use windows_sys::{w, Win32::{Foundation::{HWND, POINT, RECT}, Graphics::Gdi::{ClientToScreen, CombineRgn, CreateRectRgn, DeleteObject, SetWindowRgn, RGN_DIFF}, UI::WindowsAndMessaging::*}};
+use windows_sys::{w, Win32::{Foundation::{HWND, POINT, RECT}, Graphics::Gdi::{ClientToScreen, CombineRgn, CreateRectRgn, DeleteObject, EnumDisplayMonitors, GetMonitorInfoW, SetWindowRgn, MonitorFromWindow, HDC, HMONITOR, MONITORINFO, MONITOR_DEFAULTTOPRIMARY, RGN_DIFF}, System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_NORMAL, THREAD_PRIORITY_TIME_CRITICAL}, UI::{Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK}, WindowsAndMessaging::*}}};
 
 /// How a borrowed window stood before, to give it back that way.
 #[derive(Clone, Copy)]
 struct Before { place: WINDOWPLACEMENT, seen: bool }
 #[derive(Clone)]
-struct Guest { site: String, url: String, by: String, /** 0 = still opening */ window: isize, /** a program the user had already: given back, never closed */ borrowed: Option<Before> }
+struct Guest { site: String, url: String, by: String, /** 0 = still opening */ window: isize, /** a program the user had already: given back, never closed */ borrowed: Option<Before>, /** kept ready, but out of use since */ idle: Option<Instant> }
 static ALL: Mutex<Vec<Guest>> = Mutex::new(vec![]);
 /// The one in the overlay's frame, and where: in pixels of the screen. None = out of sight.
 static FRONT: Mutex<String> = Mutex::new(String::new());
@@ -75,27 +75,113 @@ pub fn fetch(by: &str, url: &Url) -> Result<isize, String> {
     let before = unsafe { GetForegroundWindow() };
     let mut c = std::process::Command::new(&exe);
     // Tests never reach the user's own browser: they bring one with a profile of its own.
-    if crate::quiet() { c.arg(format!("--user-data-dir={}", std::env::var("TIES_EDGE_PROFILE").map_err(|_| tr("Testler tarayıcı açmaz"))?)).args(["--no-first-run", "--mute-audio", "--disable-features=CalculateNativeWinOcclusion"]); }
+    if crate::quiet() { c.arg(format!("--user-data-dir={}", std::env::var("TIES_EDGE_PROFILE").map_err(|_| tr("Testler tarayıcı açmaz"))?)).args(["--no-first-run", "--mute-audio"]); if std::env::var_os("TIES_OCCLUSION").is_none() { c.arg("--disable-features=CalculateNativeWinOcclusion"); } }
+    // While we are in front, no other program may push itself there: the game or the panel keeps the keys.
+    let _keys = (!crate::quiet()).then(|| { unsafe { LockSetForegroundWindow(LSFW_LOCK); } Unlock });
+    let _front = Front::hold();
     c.arg(format!("--app={url}")).creation_flags(0x0800_0000).spawn().map_err(|e| e.to_string())?;
+    // The browser makes its window some 20 ms before it shows it. In between it is carried off the screen, so nothing is ever seen of it.
+    unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL); }
     let end = Instant::now() + Duration::from_secs(12);
-    while Instant::now() < end {
-        std::thread::sleep(Duration::from_millis(4));
-        let Some(w) = windows_of(&host, &had).first().copied() else { continue };
-        // The browser shows its window a moment after making it, and may set its style again then.
-        let shown = Instant::now() + Duration::from_millis(900);
-        let mut seen = false;
-        while Instant::now() < shown {
-            veil(w); hush(w);
-            seen |= unsafe { IsWindowVisible(w as HWND) } != 0;
+    let mut got = None;
+    while got.is_none() && Instant::now() < end { std::thread::sleep(Duration::from_millis(1)); got = windows_of(&host, &had).first().copied(); }
+    if let Some(w) = got {
+        // It sets its style anew when it shows the window: that is waited for, but no longer than it takes.
+        let (end, mut calm) = (Instant::now() + Duration::from_millis(1500), None);
+        while Instant::now() < end && calm.is_none_or(|t: Instant| t.elapsed() < Duration::from_millis(60)) {
+            let seen = unsafe { IsWindowVisible(w as HWND) } != 0;
+            // Clear first: that is one short message to a busy program, moving is several.
+            if !seen || !is_veiled(w) || !is_away(w) { clear(w); away(w); veil(w); calm = None; }
+            if seen && calm.is_none() { calm = Some(Instant::now()); }
+            hush(w);
             if seen && unsafe { GetForegroundWindow() } == w as HWND && !crate::quiet() { unsafe { SetForegroundWindow(before); } }
-            std::thread::sleep(Duration::from_millis(if seen { 25 } else { 3 }));
+            std::thread::sleep(Duration::from_millis(1));
         }
-        return Ok(w);
+        listen(w);
     }
-    Err(tf("{0} bu sayfayı açmadı", &[&by]))
+    unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_NORMAL); }
+    got.ok_or_else(|| tf("{0} bu sayfayı açmadı", &[&by]))
+}
+/// The browser opens a window where its last one was, perhaps over the whole screen. When our own window is in front, it stays above all others until that one is caught.
+struct Front(isize);
+impl Front {
+    fn hold() -> Option<Front> {
+        unsafe {
+            let (w, mut pid) = (GetForegroundWindow(), 0);
+            GetWindowThreadProcessId(w, &mut pid);
+            if w.is_null() || pid != std::process::id() || GetWindowLongPtrW(w, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST != 0 { return None; }
+            SetWindowPos(w, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            Some(Front(w as isize))
+        }
+    }
+}
+impl Drop for Front { fn drop(&mut self) { unsafe { SetWindowPos(self.0 as HWND, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); } } }
+struct Unlock;
+impl Drop for Unlock { fn drop(&mut self) { unsafe { LockSetForegroundWindow(LSFW_UNLOCK); } } }
+/// A strip at the outer edge of the rightmost screen: whatever happens to the window's style, there is nothing to see. Not wholly outside,
+/// because a browser stops drawing pages it takes for covered.
+pub fn aside() -> (i32, i32) {
+    unsafe extern "system" fn each(m: HMONITOR, _: HDC, _: *mut RECT, out: isize) -> i32 {
+        let mut i: MONITORINFO = std::mem::zeroed(); i.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        if GetMonitorInfoW(m, &mut i) != 0 { let o = &mut *(out as *mut (i32, i32)); if i.rcMonitor.right > o.0 { *o = (i.rcMonitor.right, i.rcMonitor.top); } }
+        1
+    }
+    let mut o = (i32::MIN, 0);
+    unsafe { EnumDisplayMonitors(std::ptr::null_mut(), std::ptr::null(), Some(each), &mut o as *mut _ as isize); }
+    if o.0 == i32::MIN { (0, 0) } else { (o.0 - 12, o.1) }
+}
+fn is_away(w: isize) -> bool { unsafe { let mut r: RECT = std::mem::zeroed(); GetWindowRect(w as HWND, &mut r); r.left >= aside().0 } }
+fn away(w: isize) { let (x, y) = aside(); unsafe { SetWindowPos(w as HWND, std::ptr::null_mut(), x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING); } }
+/// Until the page has its own name the window is empty: it is not shown before that.
+fn named(w: isize) {
+    let end = Instant::now() + Duration::from_millis(2500);
+    while alive(w) && Instant::now() < end {
+        let mut b = [0u16; 200];
+        let n = unsafe { GetWindowTextW(w as HWND, b.as_mut_ptr(), 200) }.max(0) as usize;
+        let t = String::from_utf16_lossy(&b[..n]);
+        if !t.is_empty() && !t.trim_end_matches(['_', '/']).contains('.') { return; }
+        std::thread::sleep(Duration::from_millis(15));
+    }
+}
+/// The browser's bubbles come when they like. Windows tells us the moment one is shown, and it goes again at once.
+fn listen(w: isize) {
+    static ON: Mutex<Vec<u32>> = Mutex::new(vec![]);
+    unsafe extern "system" fn shown(_: HWINEVENTHOOK, _: u32, h: HWND, object: i32, child: i32, _: u32, _: u32) {
+        if object != 0 || child != 0 || h.is_null() { return; }
+        let o = GetWindow(h, GW_OWNER);
+        if !o.is_null() && !GetPropW(o, w!("TiesGuest")).is_null() && is_veiled(o as isize) { ShowWindow(h, SW_HIDE); }
+    }
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(w as HWND, &mut pid); }
+    { let mut o = lock(&ON); if pid == 0 || o.contains(&pid) { return; } o.push(pid); }
+    std::thread::spawn(move || unsafe {
+        let hook = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, std::ptr::null_mut(), Some(shown), pid, 0, WINEVENT_OUTOFCONTEXT);
+        let mut m: MSG = std::mem::zeroed();
+        let mut idle = 0;
+        // Gone with the last window that needs it.
+        while idle < 5 {
+            MsgWaitForMultipleObjects(0, std::ptr::null(), 0, 1000, QS_ALLINPUT);
+            while PeekMessageW(&mut m, std::ptr::null_mut(), 0, 0, PM_REMOVE) != 0 { DispatchMessageW(&m); }
+            idle = if lock(&ALL).iter().any(|g| g.borrowed.is_none() && (g.window == 0 || alive(g.window))) { 0 } else { idle + 1 };
+        }
+        UnhookWinEvent(hook);
+        lock(&ON).retain(|p| *p != pid);
+    });
 }
 fn is_veiled(w: isize) -> bool { unsafe { GetWindowLongPtrW(w as HWND, GWL_EXSTYLE) as u32 & VEIL == VEIL } }
 const VEIL: u32 = WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+fn clear(w: isize) { unsafe { let h = w as HWND; SetWindowLongPtrW(h, GWL_EXSTYLE, ((GetWindowLongPtrW(h, GWL_EXSTYLE) as u32 | VEIL) & !WS_EX_APPWINDOW) as isize); SetLayeredWindowAttributes(h, 0, 0, LWA_ALPHA); } }
+/// Goes without the fading a closing window has.
+pub fn close(w: isize) { if alive(w) { clear(w); send(w, WM_CLOSE, 0); } }
+/// An ordinary place for a window the user gets to himself.
+fn centre(w: isize) {
+    unsafe {
+        let mut i: MONITORINFO = std::mem::zeroed(); i.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        if GetMonitorInfoW(MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY), &mut i) == 0 { return; }
+        let r = i.rcWork; let (w0, h0) = (r.right - r.left, r.bottom - r.top); let (wide, high) = (w0 * 3 / 4, h0 * 4 / 5);
+        SetWindowPos(w as HWND, std::ptr::null_mut(), r.left + (w0 - wide) / 2, r.top + (h0 - high) / 2, wide, high, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
 /// Cannot be seen, clicked or found in the taskbar, but the browser goes on drawing it: a hidden window's page would stand still.
 pub fn veil(w: isize) {
     unsafe {
@@ -126,7 +212,7 @@ fn unveil(w: isize, ours: bool) {
     }
 }
 /// Windows a crashed run left behind, unseen: they carry our mark.
-pub fn sweep() { for w in windows_of("", &[]) { if !unsafe { GetPropW(w as HWND, w!("TiesGuest")) }.is_null() { send(w, WM_CLOSE, 0); } } }
+pub fn sweep() { for w in windows_of("", &[]) { if !unsafe { GetPropW(w as HWND, w!("TiesGuest")) }.is_null() { close(w); } } }
 fn borrow() -> Result<(isize, Before), String> {
     let mut w = discord().flatten();
     let seen = w.is_some();
@@ -147,13 +233,13 @@ fn drop_site(site: &str) { lock(&ALL).retain(|g| g.site != site); let mut f = lo
 /// The window for this address: the one that is there, or a new one.
 fn window_for(site: &str, by: &str, u: &Url) -> Result<Guest, String> {
     let old = get(site).filter(|g| alive(g.window));
-    if let Some(g) = &old { if by == "Discord" || site == "Spotify" || (u.path() == "/" && u.query().is_none()) || g.url == u.as_str() { return Ok(g.clone()); } }
-    put(Guest { site: site.into(), url: u.to_string(), by: by.into(), window: 0, borrowed: None });
-    let made = if by == "Discord" { borrow().map(|(w, b)| (w, Some(b))) } else { fetch(by, u).map(|w| (w, None)) };
+    if let Some(g) = &old { if by == "Discord" || site == "Spotify" || (u.path() == "/" && u.query().is_none()) || g.url == u.as_str() { let g = Guest { idle: None, ..g.clone() }; put(g.clone()); return Ok(g); } }
+    put(Guest { site: site.into(), url: u.to_string(), by: by.into(), window: 0, borrowed: None, idle: None });
+    let made = if by == "Discord" { borrow().map(|(w, b)| (w, Some(b))) } else { fetch(by, u).map(|w| { named(w); (w, None) }) };
     match made {
         Ok((window, borrowed)) => {
-            if let Some(o) = old { send(o.window, WM_CLOSE, 0); }
-            let g = Guest { site: site.into(), url: u.to_string(), by: by.into(), window, borrowed };
+            if let Some(o) = old { close(o.window); }
+            let g = Guest { site: site.into(), url: u.to_string(), by: by.into(), window, borrowed, idle: None };
             put(g.clone());
             Ok(g)
         }
@@ -166,7 +252,7 @@ pub fn dock(app: &AppHandle, u: &Url) -> Result<bool, String> {
     let Some((site, by)) = host_for(u) else { return Ok(false) };
     let _one = lock(&ONE);
     leave(app, &site);
-    if get(&site).is_none_or(|g| !alive(g.window)) { put(Guest { site: site.clone(), url: u.to_string(), by: by.clone(), window: 0, borrowed: None }); }
+    if get(&site).is_none_or(|g| !alive(g.window)) { put(Guest { site: site.clone(), url: u.to_string(), by: by.clone(), window: 0, borrowed: None, idle: None }); }
     *lock(&FRONT) = site.clone();
     browser::tell(app);
     if let Err(e) = window_for(&site, &by, u) {
@@ -185,7 +271,7 @@ pub fn free(app: &AppHandle, u: &Url, big: bool) -> Result<bool, String> {
     let Some((site, by)) = host_for(u) else { return Ok(false) };
     let g = match window_for(&site, &by, u) { Ok(g) => g, Err(e) => { eprintln!("{e}"); return Ok(false); } };
     { let mut f = lock(&FRONT); if *f == site { f.clear(); } }
-    loose(g.window); if g.borrowed.is_none() { unveil(g.window, false); }
+    loose(g.window); if g.borrowed.is_none() { centre(g.window); unveil(g.window, false); }
     unsafe { ShowWindow(g.window as HWND, if crate::quiet() { SW_SHOWNOACTIVATE } else if big { SW_SHOWMAXIMIZED } else { SW_SHOWNORMAL }); if !crate::quiet() { SetForegroundWindow(g.window as HWND); } }
     BIG.store(if big { g.window } else { 0 }, Relaxed);
     keep(app); browser::tell(app);
@@ -303,25 +389,33 @@ fn rest(g: &Guest) {
     }
 }
 /// A page that runs unseen for the panel's own player; looked after like the others.
-pub fn unseen(site: &str, url: &Url, by: &str, window: isize) { put(Guest { site: site.into(), url: url.to_string(), by: by.into(), window, borrowed: None }); }
+pub fn unseen(site: &str, url: &Url, by: &str, window: isize) { put(Guest { site: site.into(), url: url.to_string(), by: by.into(), window, borrowed: None, idle: None }); }
 /// Another browser was picked, or none: the page with the old one's account goes.
-pub fn forget_unseen() { if let Some((w, _)) = unseen_window("Spotify") { send(w, WM_CLOSE, 0); drop_site("Spotify"); } }
+pub fn forget_unseen() { if let Some((w, _)) = unseen_window("Spotify") { close(w); drop_site("Spotify"); } }
 pub fn unseen_window(site: &str) -> Option<(isize, String)> { get(site).filter(|g| alive(g.window)).map(|g| (g.window, g.by)) }
-/// Something else takes the frame. Music and Discord go on, a video is closed: two at once is only noise.
+/// A site that is silent stays ready for a while, so coming back takes no time; one that plays is closed, two at once is only noise.
+fn shelve(g: &Guest) {
+    if g.borrowed.is_some() || g.site == "Spotify" { return rest(g); }
+    if !alive(g.window) { return drop_site(&g.site); }
+    if media::plays(&g.site) { close(g.window); return drop_site(&g.site); }
+    rest(g);
+    if let Some(x) = lock(&ALL).iter_mut().find(|x| x.site == g.site) { x.idle = Some(Instant::now()); }
+}
+/// Something else takes the frame. Music and Discord go on.
 pub fn leave(app: &AppHandle, next: &str) {
     let f = std::mem::take(&mut *lock(&FRONT));
     if f.is_empty() || f == next { return; }
     let Some(g) = get(&f) else { return };
-    if g.borrowed.is_some() || f == "Spotify" { rest(&g); } else { if alive(g.window) { send(g.window, WM_CLOSE, 0); } drop_site(&f); }
+    shelve(&g);
     lay(app);
 }
 pub fn act(app: &AppHandle, action: &str) -> Result<(), String> {
     let g = get(&lock(&FRONT).clone()).ok_or(tr("Bu sayfa kapanmış"))?;
     match action {
-        "close" => { lock(&FRONT).clear(); if g.borrowed.is_some() { rest(&g); } else if alive(g.window) { send(g.window, WM_CLOSE, 0); } drop_site(&g.site); }
+        "close" => { lock(&FRONT).clear(); if g.borrowed.is_some() { rest(&g); drop_site(&g.site); } else { shelve(&g); } }
         "back" => back_in(g.window),
         // The whole window, with its own title bar, for the user to move about.
-        "window" => { lock(&FRONT).clear(); rest(&g); if alive(g.window) { if g.borrowed.is_none() { unveil(g.window, false); } unsafe { ShowWindow(g.window as HWND, SW_SHOWNOACTIVATE); if !crate::quiet() { SetForegroundWindow(g.window as HWND); } } } if g.borrowed.is_some() { drop_site(&g.site); } }
+        "window" => { lock(&FRONT).clear(); rest(&g); if alive(g.window) { if g.borrowed.is_none() { centre(g.window); unveil(g.window, false); } unsafe { ShowWindow(g.window as HWND, SW_SHOWNOACTIVATE); if !crate::quiet() { SetForegroundWindow(g.window as HWND); } } } if g.borrowed.is_some() { drop_site(&g.site); } }
         _ => return Err(tr("Geçersiz istek").into()),
     }
     lay(app); // the panel is whole again at once: clicks must not fall through it
@@ -364,11 +458,13 @@ fn keep(app: &AppHandle) {
     if ON.swap(true, Relaxed) { return; }
     let app = app.clone();
     std::thread::spawn(move || loop {
-        if let Some((w, _)) = unseen_window("Spotify") { if is_veiled(w) { hush(w); } }
+        if let Some((w, _)) = unseen_window("Spotify") { if is_away(w) { veil(w); hush(w); } }
         // A click brings the window up, over the panel's edge: that is put right before it is noticed.
         for _ in 0..8 { std::thread::sleep(Duration::from_millis(25)); let (w, o) = (IN.load(Relaxed), overlay(&app).unwrap_or(0)); if w != 0 && o != 0 && lock(&HOLE).0.is_some() && above(w, o) { lay(&app); } }
         let gone: Vec<String> = lock(&ALL).iter().filter(|g| g.window != 0 && !alive(g.window)).map(|g| g.site.clone()).collect();
         for s in &gone { drop_site(s); }
+        // Ten minutes on the shelf are enough.
+        for g in lock(&ALL).iter().filter(|g| g.idle.is_some_and(|t| t.elapsed() > Duration::from_secs(600))) { close(g.window); }
         crate::spot::tidy();
         if !gone.is_empty() { lay(&app); browser::tell(&app); }
         if lock(&ALL).is_empty() { ON.store(false, Relaxed); if lock(&ALL).is_empty() || ON.swap(true, Relaxed) { return; } }
@@ -379,5 +475,5 @@ fn keep(app: &AppHandle) {
 }
 /// This program ends: borrowed windows go back, ours close.
 pub fn quit() {
-    for g in std::mem::take(&mut *lock(&ALL)) { if g.borrowed.is_some() { rest(&g); } else if alive(g.window) { send(g.window, WM_CLOSE, 0); } }
+    for g in std::mem::take(&mut *lock(&ALL)) { if g.borrowed.is_some() { rest(&g); } else { close(g.window); } }
 }

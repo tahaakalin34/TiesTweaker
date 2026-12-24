@@ -44,7 +44,7 @@
   async function enter(covered) {
     open = true; gone = null; AL.paused = false; stage.wake(true); delete $('#ram').dataset.done; AL.showMark();
     const w = $('#warn'); w.hidden = !covered; w.textContent = covered ? T('Oyun tam ekranı tamamen kaplıyor, overlay açılınca simge durumuna inmiş olabilir. Oyunun görüntü ayarından "Çerçevesiz" ya da "Borderless" seç.') : '';
-    fit(); requestAnimationFrame(() => document.body.classList.add('shown')); AL.sound('tab');
+    fit(); requestAnimationFrame(() => document.body.classList.add('shown')); AL.sound('tab'); setTimeout(() => { if (open) AL.invoke('spot_warm').catch(() => {}); }, 300);
     music.refresh().then(() => nav.start()); mixer.refresh(); pulse(); clearInterval(timer); timer = setInterval(pulse, 5000);
     await AL.askBorderless(); if (open) nav.start();
   }

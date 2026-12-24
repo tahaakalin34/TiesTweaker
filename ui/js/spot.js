@@ -22,7 +22,7 @@
       <div class="sp-top"><button type="button" class="ic" data-f data-home aria-label="${T`Geri`}">${svg('back')}</button><h3></h3><button type="button" class="btn btn--sm" data-f data-all>${PLAY}${T`Çal`}</button></div>
       <div class="sp-list" role="list"></div><p class="sp-say" role="status"></p>`;
     const list = $('.sp-list', el), head = $('h3', el), input = $('input', $('.sp-find', el)), say = $('.sp-say', el);
-    let on = false, at = { kind: 'none' }, lib = [], shown = null, turn = 0, song = null, more = false, by = '';
+    let on = false, at = { kind: 'none' }, lib = [], saved = false, shown = null, turn = 0, song = null, more = false, by = '';
     const tell = (t, bad) => { say.textContent = t ? String(t) : ''; say.classList.toggle('msg--bad', !!bad); };
     const music = AL.music($('.music', el), { sources: false, only: 'Spotify', when: () => on, onSong: p => { song = p && p.site === 'Spotify' ? p : null; mark(); }, onArt: s => AL.glow(o.glow || $('.sp-back', el), s) });
 
@@ -50,15 +50,16 @@
       list.innerHTML = `<div class="sp-ask"><h3>${T`Spotify hangi tarayıcında açık?`}</h3><p>${T`Listelerin ve şarkıların o hesapla buraya gelir. Şifren sorulmaz, okunmaz.`}</p>${l.map(b => `<button type="button" class="btn" data-f data-from="${esc(b.name)}">${AL.logo(b.name) || ''}${esc(b.name)}</button>`).join('')}<button type="button" class="btn btn--quiet" data-f data-login>${T`Burada giriş yap`}</button></div>`;
     }
     async function start() {
-      const me = ++turn, a = await AL.invoke('accounts').catch(() => null); if (me !== turn) return;
+      const me = ++turn, [a, old] = await Promise.all([(o.accounts && o.accounts()) || AL.invoke('accounts').catch(() => null), lib.length ? [] : AL.invoke('spot_saved').catch(() => [])]); if (me !== turn) return;
+      if (!lib.length && old.length) { lib = old; saved = true; } // last time's, until the page has loaded
       if (AL.spotWay(a) !== 'here') return ask(a);
       by = a.services.find(s => s.name === 'Spotify').via.replace('Microsoft ', ''); el.classList.remove('sp--ask');
       if (at.kind === 'none' || at.kind === 'ask' || at.kind === 'out') { if (lib.length) mine(); else { at = { kind: 'wait' }; top(T('Kitaplığın'), false, false); wait(7); tell(T('Spotify açılıyor…')); } }
       try {
         const v = await AL.invoke('spot_open'); if (me !== turn) return; tell('');
         if (!v.signed) { at = { kind: 'out' }; el.classList.add('sp--ask'); top('', false, false); list.innerHTML = `<div class="sp-ask"><h3>${T`${esc(by)} içinde Spotify hesabı açık değil`}</h3><p>${T`Orada bir kez giriş yap, sonra burası kendiliğinden dolar.`}</p><button type="button" class="btn" data-f data-sign>${T`Giriş penceresini aç`}</button><button type="button" class="btn btn--quiet" data-f data-again>${T`Yeniden dene`}</button></div>`; return; }
-        const old = lib.length; lib = v.library.concat(lib.filter(x => !v.library.some(y => y.uri === x.uri)));
-        if (at.kind === 'wait' || (at.kind === 'lib' && lib.length !== old)) mine();
+        const names = () => lib.map(x => x.uri + x.title + x.sub).join(), was = names(); lib = saved ? v.library : v.library.concat(lib.filter(x => !v.library.some(y => y.uri === x.uri))); saved = false;
+        if (at.kind === 'wait' || (at.kind === 'lib' && names() !== was)) { const y = list.scrollTop; mine(); list.scrollTop = y; }
       } catch (e) { if (me !== turn) return; if (at.kind === 'wait') { list.replaceChildren(); at = { kind: 'none' }; } tell(e, true); }
     }
     async function go(x) {

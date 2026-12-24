@@ -78,7 +78,7 @@ pub fn accounts(app: AppHandle) -> Accounts {
 /// The user said yes and picked a browser. Copies what may be copied; says how many sites that signed in.
 #[tauri::command(async)]
 pub fn accounts_from(app: AppHandle, browser: String) -> Result<Accounts, String> {
-    if browser != Prefs::load().browser_from { crate::guest::forget_unseen(); }
+    if browser != Prefs::load().browser_from { crate::guest::forget_unseen(); crate::spot::forget(); }
     if browser.is_empty() { Prefs::patch(serde_json::json!({ "browserFrom": "" }))?; return Ok(accounts(app)); }
     let (r, l) = homes();
     let b = cookies::browsers(&r, &l).into_iter().find(|b| b.name == browser).ok_or(tr("Bu tarayıcı bulunamadı"))?;
@@ -118,7 +118,7 @@ fn put(app: &AppHandle, bare: bool, list: Vec<Cookie>) -> Result<(), String> {
     Ok(())
 }
 /// An empty page out of sight, only to reach the profile. It stays a while: the cookies are written to disk in the background.
-fn seed(app: &AppHandle, bare: bool) -> tauri::Result<tauri::Webview> {
+pub fn seed(app: &AppHandle, bare: bool) -> tauri::Result<tauri::Webview> {
     let win = match app.get_window("seed") { Some(w) => w, None => WindowBuilder::new(app, "seed").visible(false).focused(false).skip_taskbar(true).decorations(false).inner_size(200.0, 100.0).position(crate::screens::FAR, 0.0).build()? };
     let label = if bare { "seed-plain" } else { "seed-page" };
     if let Some(v) = app.get_webview(label) { return Ok(v); }

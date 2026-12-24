@@ -28,5 +28,7 @@
   setTimeout(AL.driverNews, 4000);
   $('#main').innerHTML = `<p class="muted">${T`Makine inceleniyor…`}</p>`;
   route();
-  Promise.race([FONTS, new Promise(r => setTimeout(r, 2000))]).then(() => AL.invoke('main_ready')).then(() => { AL.trialReminder(); AL.welcome(); });
+  // Spotify gets ready behind this window, for those who use it here: later it is there at once.
+  const warm = () => { if (document.hidden) document.addEventListener('visibilitychange', () => setTimeout(warm, 600), { once: true }); else AL.invoke('spot_warm').catch(() => {}); };
+  Promise.race([FONTS, new Promise(r => setTimeout(r, 2000))]).then(() => AL.invoke('main_ready')).then(() => { AL.trialReminder(); AL.welcome(); setTimeout(warm, 1200); });
 })();

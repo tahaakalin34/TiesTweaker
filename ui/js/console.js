@@ -188,6 +188,6 @@
   AL.showMark(); go('games', true);
   const list = loadGames();
   await AL.invoke('console_ready'); // the window appears now, black, and the opening plays
-  await Promise.all([AL.intro(), list]); nav.start(); hints();
+  await Promise.all([AL.intro(), list]); nav.start(); hints(); AL.invoke('spot_warm').catch(() => {});
   await AL.askBorderless(); nav.start();
 })();

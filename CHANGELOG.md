@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.1
+- **Spotify opens at once:** your playlists from last time are there immediately and are brought up to date while the page loads. If you use Spotify in the panel, its page gets ready in the background when the app or the overlay opens. The list of playlists is kept only on your computer and is deleted when you unlink the browser.
+- **YouTube, Kick and Twitch open faster:** needless waiting was removed, and a silent page stays ready for ten minutes. Our own browser prepares its ad blocker beforehand, and the weekly look for a newer one no longer holds up a page.
+- **Edge stays out of sight:** its window is caught within hundredths of a second, kept at the edge of the screen and off the taskbar, and its own bubbles are hidden at once.
+- Signed out of Spotify? The app now says so after about a second and a half instead of six.
+
+**Türkçe:** Spotify'da listelerin anında geliyor, YouTube, Kick ve Twitch daha hızlı açılıyor. Edge penceresi açılır açılmaz yakalanıp saklanıyor.
+
 ## 0.13.0
 - **Switches show what Windows really does:** GPU scheduling (HAGS), variable refresh rate and the windowed games optimisation were shown as off when Windows had turned them on by itself. The app now asks Windows instead of only looking for a stored value. The same goes for the check-up, memory integrity and the per-game switch.
 - **Spotify library fixed:** playlists did not show up for some accounts, and the app then said nobody was signed in.

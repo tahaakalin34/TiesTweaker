@@ -15,7 +15,7 @@
       <p class="ihint" hidden></p><div class="ispot" hidden></div><div class="ihole"><span role="status"></span></div>`;
     document.body.append(el);
     const hole = $('.ihole', el), acts = $('.iacts', el), input = $('input', el), hint = $('.ihint', el), spotBox = $('.ispot', el);
-    const spot = AL.spot(spotBox, { glow: $('.panel>.glow'), away: () => o.hide(), login: () => { native(false); AL.invoke('dock_open', { url: 'https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F', over: true, own: true }).catch(o.say); } });
+    const spot = AL.spot(spotBox, { accounts: () => accounts, glow: $('.panel>.glow'), away: () => o.hide(), login: () => { native(false); AL.invoke('dock_open', { url: 'https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F', over: true, own: true }).catch(o.say); } });
     /** Our own Spotify view instead of a page. */
     function native(yes) { if (yes === !spotBox.hidden) return; spotBox.hidden = !yes; hole.hidden = yes; if (yes) spot.open(); else spot.close(); }
     let on = false, awake = false, moving = false, tab = '', dock = { label: '' }, sent = '', drawn = '', accounts = null;
@@ -37,7 +37,7 @@
       const t = TABS.find(t => t[0] === tab); if (t) { input.placeholder = t[2]; input.setAttribute('aria-label', t[2]); }
       $('.ifind', el).hidden = mineToo || tab === 'Discord'; // those have a search of their own
       document.body.classList.toggle('widened', on && !mineToo);
-      const html = (here() && !mineToo ? (video && mine() ? (dock.filled ? btn('page', 'page', T('Siteyi göster')) : btn('fill', 'play', T('Sadece videoyu göster'))) : '') + (dock.filled || guest === 'Discord' ? '' : btn('back', 'back', T('Geri'))) + (video ? btn('pip', 'pip', T('Oyunun üstünde küçük pencerede izle'), T('Oyunda izle')) : '') : '') + (guest ? btn('window', 'out', T('Kendi penceresinde aç')) : tab === 'Discord' ? '' : btn('out', 'out', T('Tarayıcında aç'))) + btn('close', 'x', T('Kapat'));
+      const html = (here() && !mineToo ? (video && mine() ? (dock.filled ? btn('page', 'page', T('Siteyi göster')) : btn('fill', 'play', T('Sadece videoyu göster'))) : '') + (dock.filled || guest === 'Discord' ? '' : btn('back', 'back', T('Geri'))) + (video && !(guest && dock.loading) ? btn('pip', 'pip', T('Oyunun üstünde küçük pencerede izle'), T('Oyunda izle')) : '') : '') + (guest ? btn('window', 'out', T('Kendi penceresinde aç')) : tab === 'Discord' ? '' : btn('out', 'out', T('Tarayıcında aç'))) + btn('close', 'x', T('Kapat'));
       if (html !== drawn) { const f = el.contains(document.activeElement) && document.activeElement.dataset.i; acts.innerHTML = drawn = html; if (f) { const n = $(`[data-i="${f}"]`, acts); if (n) n.focus({ preventScroll: true }); } }
       $(':scope>span', hole).textContent = here() ? T`${tab === 'Web' ? T('Sayfa') : tab} açılıyor` : ''; el.classList.toggle('busy', !mineToo && here() && !!dock.loading);
       const s = accounts && accounts.services.find(s => s.name === tab), ask = !mineToo && here() && s && !s.signed && !guest && !dock.filled && !/accounts\.|\/login/.test(dock.url || '');
@@ -56,7 +56,7 @@
     }
     /** Opens an address here. The frame comes at once, the page when it is ready. */
     async function open(url, name) {
-      if (name === 'Spotify' && AL.spotWay(accounts = await AL.invoke('accounts').catch(() => accounts)) !== 'page') {
+      if (name === 'Spotify' && AL.spotWay(accounts = accounts || await AL.invoke('accounts').catch(() => null)) !== 'page') {
         if (here()) await AL.invoke('dock_do', { action: 'close' }).catch(() => {});
         dock = { label: '' }; tab = name; show(true); native(true); draw(); return;
       }
@@ -94,7 +94,7 @@
       /** The panel's song changed: a video that starts here fills its place by itself, once. */
       song: () => { if (!on) return; draw(); const s = song(); if (awake && here() && !dock.filled && VIDEO.includes(dock.site) && mine() && s.playing) AL.invoke('dock_do', { action: 'watch' }).catch(() => {}); },
       /** The overlay opened or closed: out of sight a video only goes on as sound. */
-      wake: yes => { awake = yes; if (!spotBox.hidden) { if (yes) spot.open(); else spot.close(); } if (yes) { sent = ''; moving = true; setTimeout(() => { moving = false; place(); }, AL.reduce ? 0 : 280); if (on) { paint(); look(); } } else place(); }
+      wake: yes => { awake = yes; if (!spotBox.hidden) { if (yes) spot.open(); else spot.close(); } if (yes) { sent = ''; moving = true; setTimeout(() => { moving = false; place(); }, AL.reduce ? 0 : 280); look(); if (on) paint(); } else place(); }
     };
   };
 })();

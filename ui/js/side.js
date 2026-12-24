@@ -32,7 +32,7 @@
     on = want; el.inert = !on; moving = true; place(); size();
     document.body.classList.toggle('with-side', on); $('#tbMusic .tb-btn').setAttribute('aria-expanded', String(on));
     setTimeout(() => { moving = false; place(); }, AL.reduce ? 0 : 300);
-    if (!on && spotIn) spotIn.out(); if (on) { player.refresh(); $('#sideX').focus({ preventScroll: true }); } else $('#tbMusic .tb-btn').focus({ preventScroll: true });
+    if (!on && spotIn) spotIn.out(); if (on) { AL.invoke('spot_warm').catch(() => {}); player.refresh(); $('#sideX').focus({ preventScroll: true }); } else $('#tbMusic .tb-btn').focus({ preventScroll: true });
   };
   $('#tbMusic .tb-btn').addEventListener('click', () => AL.side(!on)); $('#sideX').addEventListener('click', () => AL.side(false));
   el.addEventListener('keydown', e => { if (e.key === 'Escape') AL.side(false); });

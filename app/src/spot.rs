@@ -3,13 +3,13 @@
 //! No password, cookie or key is involved. Everything is found by addresses and roles, never by words: the page may be in any language.
 use ties_core::lang::tr;
 use crate::{guest, lock, media, outside::with_ui};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, sync::{atomic::{AtomicBool, Ordering::Relaxed}, Mutex}, time::{Duration, Instant}};
 use tauri::{AppHandle, Url};
 use windows::{core::{Interface, BSTR}, Win32::{Foundation::HWND, System::Variant::VARIANT, UI::Accessibility::*}};
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
-#[derive(Serialize, Clone, Debug, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct Item { uri: String, title: String, sub: String }
 #[derive(Serialize, Clone, Debug, PartialEq, Default)]
 pub struct Track { /** place in the list, 0 = it has none */ n: u32, uri: String, title: String, by: String, time: String }
@@ -129,6 +129,8 @@ fn bar_of(l: &[Node]) -> Option<(Bar, [usize; 5], usize)> {
         Some((Bar { title, by: by.join(", "), uri, position: p, length: n, ..Default::default() }, five, s))
     })
 }
+/// Spotify puts its legal links beside the page only for visitors; whoever is signed in has the library there.
+fn signed_out(l: &[Node]) -> bool { let (a, _) = main_part(l); a > 0 && l[..a].iter().any(|n| n.kind == LINK && n.value.contains("spotify.com/") && n.value.contains("/legal/")) }
 fn view_of(l: &[Node]) -> View {
     let (a, b) = main_part(l);
     let lib = library(l);
@@ -199,7 +201,7 @@ impl Page {
         loop {
             if unsafe { self.read() }.is_some() && done(&self.nodes) { return true; }
             if Instant::now() > end || !guest::alive(self.window) { return false; }
-            std::thread::sleep(Duration::from_millis(180));
+            std::thread::sleep(Duration::from_millis(90));
         }
     }
     /// Long lists only hold the rows around the visible ones: walks through them until `find` has a number to press.
@@ -237,7 +239,7 @@ fn window(app: &AppHandle) -> Result<isize, String> {
     let w = match guest::unseen_window("Spotify") {
         Some((w, b)) if b == by => w,
         old => {
-            if let Some((o, _)) = old { unsafe { PostMessageW(o as _, WM_CLOSE, 0, 0); } }
+            if let Some((o, _)) = old { guest::close(o); }
             let w = guest::fetch(by, &home())?;
             guest::unseen("Spotify", &home(), by, w);
             guest::look_after(app);
@@ -255,8 +257,8 @@ fn up(w: isize) {
         let hid = IsWindowVisible(w as _) == 0;
         if IsIconic(w as _) != 0 || IsZoomed(w as _) != 0 { ShowWindow(w as _, SW_SHOWNOACTIVATE); }
         let k = windows_sys::Win32::UI::HiDpi::GetDpiForWindow(w as _).max(96) as f64 / 96.0;
-        let x = if crate::quiet() { crate::screens::FAR as i32 } else { 0 };
-        SetWindowPos(w as _, HWND_TOPMOST, x, 0, (1500.0 * k) as i32, (1300.0 * k) as i32, SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOSENDCHANGING);
+        let (x, y) = guest::aside();
+        SetWindowPos(w as _, HWND_TOPMOST, x, y, (1500.0 * k) as i32, (1300.0 * k) as i32, SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOSENDCHANGING);
         if hid { std::thread::sleep(Duration::from_millis(150)); } // it stood still while it was hidden
     }
 }
@@ -274,12 +276,34 @@ const SILENT: &str = "Spotify cevap vermedi";
 pub fn spot_open(app: AppHandle) -> Result<View, String> {
     OPEN.store(true, Relaxed);
     on_page(&app, |p| unsafe {
-        // Signed out there is never a library: a page that is complete and has none for a while is that.
+        // Signed out there is never a library: a page that says so for a moment, or is complete and has none for a while, is that.
+        let mut out: Option<Instant> = None;
         let mut full: Option<Instant> = None;
-        p.until(25, |l| { if !library(l).is_empty() { return true; } if main_part(l).1 > 40 { let f = *full.get_or_insert_with(Instant::now); return f.elapsed() > Duration::from_secs(6); } false });
+        p.until(25, |l| { if !library(l).is_empty() { return true; } if signed_out(l) { if out.get_or_insert_with(Instant::now).elapsed() > Duration::from_millis(1500) { return true; } } else { out = None; } if main_part(l).1 > 40 { let f = *full.get_or_insert_with(Instant::now); return f.elapsed() > Duration::from_secs(6); } false });
         if p.nodes.len() < 20 { return Err(tr(SILENT).into()); }
-        Ok(view_of(&p.nodes))
+        let v = view_of(&p.nodes);
+        keep(&v);
+        Ok(v)
     })
+}
+/// The library as it was last time, so the panel is full at once while the page still loads. Only on this computer, next to the settings.
+fn shelf() -> std::path::PathBuf { crate::base().join("spotify-library.json") }
+fn keep(v: &View) {
+    if v.library.is_empty() { if !v.signed { forget(); } return; }
+    if let Ok(t) = serde_json::to_string(&(guest::linked(), &v.library)) { if std::fs::read_to_string(shelf()).ok().as_ref() != Some(&t) { let _ = std::fs::write(shelf(), t); } }
+}
+pub fn forget() { let _ = std::fs::remove_file(shelf()); }
+#[tauri::command(async)]
+pub fn spot_saved() -> Vec<Item> {
+    let (by, l): (Option<String>, Vec<Item>) = std::fs::read(shelf()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    if by.is_some() && by.as_deref() == guest::linked() { l } else { vec![] }
+}
+/// The panel opened: whoever uses Spotify there gets the page ready before asking for it. Others notice nothing.
+#[tauri::command(async)]
+pub fn spot_warm(app: AppHandle) {
+    crate::browser::warm(&app);
+    if guest::unseen_window("Spotify").is_some() || spot_saved().is_empty() || BUSY.try_lock().is_err() { return; }
+    let _ = on_page(&app, |p| unsafe { p.until(20, |l| !library(l).is_empty()); keep(&view_of(&p.nodes)); Ok(()) });
 }
 /// Opens a list, album or artist in the unseen page and says what is in it.
 #[tauri::command(async)]
@@ -374,10 +398,10 @@ pub fn spot_rest() {
 pub fn tidy() {
     if AWAKE.load(Relaxed) && !OPEN.load(Relaxed) && lock(&USED).is_some_and(|t| t.elapsed() > Duration::from_secs(8)) && BUSY.try_lock().is_ok() { spot_rest(); }
     let mut a = lock(&ASLEEP);
-    if a.is_none_or(|t| t.elapsed() < Duration::from_secs(15 * 60)) { return; }
+    if a.is_none_or(|t| t.elapsed() < Duration::from_secs(3 * 3600)) { return; }
     if media::plays("Spotify") { *a = Some(Instant::now()); return; }
     *a = None;
-    if let Some((w, _)) = guest::unseen_window("Spotify") { unsafe { PostMessageW(w as _, WM_CLOSE, 0, 0); } }
+    if let Some((w, _)) = guest::unseen_window("Spotify") { guest::close(w); }
 }
 
 /// For the player: the song in the bar, when Windows does not name it itself (a browser reports only one of its players).

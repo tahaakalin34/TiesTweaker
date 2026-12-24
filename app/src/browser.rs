@@ -654,7 +654,7 @@ pub fn web_do(app: AppHandle, state: State<Web>, action: String, value: Option<S
 pub fn web_forget(app: AppHandle) -> Result<(), String> {
     // A page at the side uses the same files.
     if pop_do(app.clone(), "close".into(), None).is_ok() { std::thread::sleep(std::time::Duration::from_millis(1500)); }
-    crate::media::forget_songs();
+    crate::media::forget_songs(); crate::spot::forget();
     Prefs::patch(serde_json::json!({ "browserFrom": "" }))?;
     let side = !lock(&app.state::<Web>().docked).is_empty();
     if side { let _ = dock_do(app.clone(), "close".into()); if app.get_window("web").is_none() { std::thread::sleep(std::time::Duration::from_millis(1500)); } }
@@ -695,6 +695,11 @@ fn raise(v: &tauri::Webview) {
     });
     if done.is_err() { UP.store(2, Relaxed); }
 }
+/// Who uses our own browser gets it ready while the panel opens: the first page then need not wait for the blocker.
+pub fn warm(app: &AppHandle) {
+    if crate::guest::linked().is_some() || UP.load(Relaxed) != 0 || !Prefs::load().block_ads || !folder().join("manifest.json").is_file() || !base().join("browser").is_dir() || !lock(&app.state::<Web>().tabs).is_empty() { return; }
+    match crate::accounts::seed(app, false) { Ok(v) => raise(&v), Err(e) => eprintln!("{e}") }
+}
 fn switch(app: &AppHandle, on: bool) {
     let Some(v) = lock(&app.state::<Web>().tabs).iter().find(|t| !t.plain).and_then(|t| app.get_webview(&t.label)) else { return };
     let _ = v.with_webview(move |p| unsafe {
@@ -717,12 +722,15 @@ pub fn sha256(data: &[u8]) -> String {
     if ok { out.iter().map(|b| format!("{b:02x}")).collect() } else { String::new() }
 }
 /// Installs the blocker the first time and looks for a newer one once a week.
-fn fetch_blocker(app: &AppHandle) -> Result<(), String> {
+fn fetch_blocker(app: &AppHandle) -> Result<(), String> { blocker(app, false) }
+/// Looks for a newer one now and then, long before a page is wanted.
+pub fn renew(app: &AppHandle) { if Prefs::load().block_ads && folder().join("manifest.json").is_file() { if let Err(e) = blocker(app, true) { eprintln!("{e}"); } } }
+fn blocker(app: &AppHandle, update: bool) -> Result<(), String> {
     let (dir, stamp) = (folder(), base().join("extensions-checked"));
     let have = dir.join("manifest.json").is_file();
     let fresh = fs::metadata(&stamp).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|e| e.as_secs() < 7 * 86_400);
     // A folder in use cannot be replaced, so updates wait until no page is open.
-    if have && (fresh || !lock(&app.state::<Web>().tabs).is_empty()) { return Ok(()); }
+    if have && (fresh || !lock(&app.state::<Web>().tabs).is_empty() || !update) { return Ok(()); }
     let say = |t: &str| { *lock(&app.state::<Web>().blocker) = t.into(); tell(app); };
     let work = || -> Result<(), String> {
         let v: serde_json::Value = serde_json::from_slice(&curl(&["--max-time", if have { "6" } else { "20" }, "https://api.github.com/repos/uBlockOrigin/uBOL-home/releases/latest"])?).map_err(|_| tr("Sürüm bilgisi okunamadı"))?;

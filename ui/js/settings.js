@@ -86,7 +86,7 @@
         + keyRow('console', T('Konsol modu'), '', p.consoleKey) + (p.overlay ? keyRow('overlay', T('Oyun içi overlay'), '', p.overlayKey) : '') + (p.clips ? keyRow('clip', T('Klip al'), '', p.clipKey) : ''),
       web: () => row(T('Reklamları engelle'), T('uBlock Origin Lite ile. Spotify, reklam engelleyen hesapları kapattığı için orada kapalı kalır.'), AL.sw(T('Reklamları engelle'), p.blockAds, 'data-pref="blockAds"'))
         + row(T('Tarayıcı'), T('Google ve Spotify hesabına sitelerin kendi sayfasında girersin. Şifreni uygulama görmez.'), `<button type="button" class="btn btn--sm" id="toWeb">${T`Tarayıcıyı aç`}</button>`)
-        + row(T('Hesaplarını getir'), T('Spotify, YouTube, Kick ve Twitch oturumlarını kullandığın tarayıcıdan getirir ya da bir kez giriş yapmana yardım eder.') + (p.browserFrom ? ` ${T`Seçtiğin: ${AL.esc(p.browserFrom)}.`}` : ''), `<button type="button" class="btn btn--sm" id="toAccounts">${T`Getir`}</button>`)
+        + row(T('Hesaplarını getir'), T('Spotify, YouTube, Kick ve Twitch, kullandığın tarayıcıda açık olan hesabınla gelir.') + (p.browserFrom ? ` ${T`Seçtiğin: ${AL.esc(p.browserFrom)}.`}` : ''), `<button type="button" class="btn btn--sm" id="toAccounts">${T`Getir`}</button>`)
         + row(T('Girişleri ve geçmişi sil'), T('Tarayıcıdaki tüm hesaplardan çıkar, son çalan şarkıları da unutur. Geri alınamaz.'), `<button type="button" class="btn btn--sm" id="forget">${T`Hepsini sil`}</button>`),
       measure: () => row(T('Ölçüm süresi'), T('Uzun ölçüm daha güvenilir sonuç verir.'), range('m-seconds', T('Ölçüm süresi'), 15, 300, 15, m.seconds, T(' sn')))
         + row(T('Başlamadan önce bekle'), T('İzni verdikten sonra oyuna dönmen için.'), range('m-delay', T('Başlamadan önce bekle'), 0, 30, 1, m.delay, T(' sn')))

@@ -135,7 +135,7 @@ body:has(.offer) .toast{bottom:230px}
 .acc .fine{margin-top:12px;font-size:13px;color:var(--muted)}
 .accs{margin:14px 0 0;padding:0;list-style:none}
 .accs li{display:flex;align-items:center;gap:14px;min-height:56px;border-top:2px dashed var(--dash)}
-.accs b{flex:1}.accs .in{font-size:14px;color:var(--ok)}
+.accs b{flex:1}.accs .btn{white-space:nowrap}.accs .in{font-size:14px;color:var(--ok)}
 [data-theme="modern"] .brs button{border:1px solid var(--line);border-radius:var(--radius);background:none}
 [data-theme="modern"] .brs button:hover:not(:disabled){background:var(--field);border-color:var(--muted)}
 [data-theme="modern"] .accs li{border-top:1px solid var(--dash)}

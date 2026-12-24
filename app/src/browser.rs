@@ -31,7 +31,7 @@ pub struct Web {
     /// The tab in the small window over a game, whether its video fills it, and whether the mouse is over it.
     popped: Mutex<String>, pop_filled: AtomicBool, pop_mouse: AtomicBool,
 }
-impl Web { pub fn driven(&self) -> bool { self.big.load(Relaxed) && self.hwnd.load(Relaxed) != 0 && unsafe { GetForegroundWindow() } as isize == self.hwnd.load(Relaxed) } }
+impl Web { pub fn driven(&self) -> bool { crate::guest::driven() || self.big.load(Relaxed) && self.hwnd.load(Relaxed) != 0 && unsafe { GetForegroundWindow() } as isize == self.hwnd.load(Relaxed) } }
 
 #[derive(Serialize, Clone)]
 pub struct View { tabs: Vec<Tab>, active: String, big: bool, block: bool, /** empty = ready, otherwise what is happening */ blocker: String }
@@ -41,7 +41,7 @@ fn view(app: &AppHandle) -> View {
     let v = View { tabs: lock(&w.tabs).iter().filter(|t| !away.contains(&t.label)).cloned().collect(), active: lock(&w.active).clone(), big: w.big.load(Relaxed), block: Prefs::load().block_ads, blocker: lock(&w.blocker).clone() };
     v
 }
-fn tell(app: &AppHandle) { let _ = app.emit_to("webbar", "web", view(app)); let _ = app.emit("dock", dock_state(app.clone())); let _ = app.emit("pop", pop_state(app.clone())); }
+pub fn tell(app: &AppHandle) { let _ = app.emit_to("webbar", "web", view(app)); let _ = app.emit("dock", dock_state(app.clone())); let _ = app.emit("pop", pop_state(app.clone())); }
 #[tauri::command(async)]
 pub fn web_state(app: AppHandle) -> View { view(&app) }
 
@@ -195,13 +195,15 @@ fn new_tab(app: &AppHandle, url: Url, place: Place) -> Result<(), String> {
 
 // ---------- the player at the side of the main window ----------
 #[derive(Serialize, Clone, Default)]
-pub struct Dock { label: String, title: String, url: String, site: String, loading: bool, plain: bool, filled: bool, wide: bool, /** in the overlay */ over: bool }
+pub struct Dock { label: String, title: String, url: String, site: String, loading: bool, plain: bool, filled: bool, wide: bool, /** in the overlay */ over: bool, /** the program that really shows it, when that is not us */ guest: String }
+impl Dock { pub fn guest(site: &str, url: &str, by: &str, loading: bool) -> Dock { Dock { label: format!("guest-{site}"), title: site.into(), url: url.into(), site: site.into(), loading, over: true, guest: by.into(), ..Default::default() } } }
 #[tauri::command(async)]
 pub fn dock_state(app: AppHandle) -> Dock {
+    if let Some(g) = crate::guest::state() { return g; }
     let w = app.state::<Web>();
     let l = lock(&w.docked).clone();
     let t = lock(&w.tabs).iter().find(|t| t.label == l).cloned();
-    t.map(|t| Dock { site: crate::media::site_of(&t.url), label: t.label, title: t.title, url: t.url, loading: t.loading, plain: t.plain, filled: w.filled.load(Relaxed), wide: w.wide.load(Relaxed), over: w.over.load(Relaxed) }).unwrap_or_default()
+    t.map(|t| Dock { site: crate::media::site_of(&t.url), label: t.label, title: t.title, url: t.url, loading: t.loading, plain: t.plain, filled: w.filled.load(Relaxed), wide: w.wide.load(Relaxed), over: w.over.load(Relaxed), guest: String::new() }).unwrap_or_default()
 }
 fn is_docked(app: &AppHandle, label: &str) -> bool { *lock(&app.state::<Web>().docked) == label }
 /// Whole pages are drawn smaller there, so that sites made for wide windows still fit. A video that fills the place is not.
@@ -283,9 +285,14 @@ fn to_browser(app: &AppHandle, v: &tauri::Webview, show: bool) -> Result<(), Str
 }
 /// Opens an address at the side, or in the overlay.
 #[tauri::command(async)]
-pub fn dock_open(app: AppHandle, url: String, over: Option<bool>) -> Result<(), String> {
+pub fn dock_open(app: AppHandle, url: String, over: Option<bool>, own: Option<bool>) -> Result<(), String> {
     let (w, over) = (app.state::<Web>(), over.unwrap_or(false));
     let u = address(&url).ok_or(tr("Bu adres açılamıyor"))?;
+    if own != Some(true) {
+        // At the side of the main window there is no frame for another program: there it is a window of its own.
+        if over { if crate::guest::dock(&app, &u)? { if !lock(&w.docked).is_empty() { clear_dock(&app); } w.over.store(true, Relaxed); tell(&app); return Ok(()); } } else if crate::guest::free(&app, &u, false)? { return Ok(()); }
+    }
+    if over { crate::guest::leave(""); }
     {
         let _one = lock(&w.opening);
         if !plain(&u) && Prefs::load().block_ads { if let Err(e) = fetch_blocker(&app) { eprintln!("{e}"); } }
@@ -313,6 +320,7 @@ pub fn dock_open(app: AppHandle, url: String, over: Option<bool>) -> Result<(), 
 #[tauri::command(async)]
 pub fn dock_tab(app: AppHandle, label: String, over: Option<bool>) -> Result<(), String> {
     let (w, over) = (app.state::<Web>(), over.unwrap_or(false));
+    if over { crate::guest::leave(""); }
     let there = is_docked(&app, &label);
     if there && w.over.load(Relaxed) == over { tell(&app); return Ok(()); }
     if !lock(&w.tabs).iter().any(|t| t.label == label) { return Err(tr("Bu sekme kapanmış").into()); }
@@ -415,6 +423,10 @@ pub fn pop_open(app: AppHandle, url: Option<String>, label: Option<String>) -> R
     let w = app.state::<Web>();
     let _one = lock(&w.opening);
     let text = |e: tauri::Error| e.to_string();
+    if label.as_ref().is_some_and(|l| l.starts_with("guest-")) {
+        let m = crate::borderless::monitor_of(unsafe { GetForegroundWindow() });
+        return crate::guest::corner(&app, m, app.get_window("overlay").and_then(|w| w.scale_factor().ok()).unwrap_or(1.0));
+    }
     if let Some(l) = label {
         if is_popped(&app, &l) { return Ok(()); }
         if !lock(&w.tabs).iter().any(|t| t.label == l) { return Err(tr("Bu sekme kapanmış").into()); }
@@ -463,6 +475,7 @@ pub fn pop_closed(app: &AppHandle) { clear_pop(app); tell(app); }
 #[tauri::command(async)]
 pub fn dock_place(app: AppHandle, x: f64, y: f64, w: f64, h: f64, over: Option<bool>) {
     let web = app.state::<Web>();
+    if over == Some(true) && crate::guest::front() { return crate::guest::place(&app, x, y, w, h); }
     if web.over.load(Relaxed) != over.unwrap_or(false) { return; } // the other window has it
     let l = lock(&web.docked).clone();
     let Some(v) = app.get_webview(&l) else { return };
@@ -494,6 +507,7 @@ const MOVE: &str = "(()=>{const T=window[Symbol.for('ties')];if(document.fullscr
 const OPEN: &str = "(()=>{const T=window[Symbol.for('ties')];if(document.fullscreenElement)document.exitFullscreen();if(T&&T.on){T.on=false;T.mark()}})()";
 #[tauri::command(async)]
 pub fn dock_do(app: AppHandle, action: String) -> Result<(), String> {
+    if crate::guest::front() { return crate::guest::act(&app, &action); }
     let w = app.state::<Web>();
     let l = lock(&w.docked).clone();
     let v = app.get_webview(&l).ok_or(tr("Yan tarafta açık bir sayfa yok"))?;
@@ -578,8 +592,9 @@ pub fn picture(app: &AppHandle, label: &str) -> Option<String> {
 
 /// Opens an address in the built-in browser, or just brings the browser forward.
 #[tauri::command(async)]
-pub fn web_open(app: AppHandle, url: Option<String>, big: bool) -> Result<(), String> {
+pub fn web_open(app: AppHandle, url: Option<String>, big: bool, own: Option<bool>) -> Result<(), String> {
     let w = app.state::<Web>();
+    if let (Some(u), true) = (url.as_deref().and_then(address), own != Some(true)) { if crate::guest::free(&app, &u, big)? { return Ok(()); } }
     let _one = lock(&w.opening);
     let url = match url { Some(u) => Some(address(&u).ok_or(tr("Bu adres açılamıyor"))?), None => None };
     window(&app, big).map_err(|e| e.to_string())?;
@@ -591,14 +606,16 @@ pub fn web_open(app: AppHandle, url: Option<String>, big: bool) -> Result<(), St
     match url { Some(u) => add_tab(&app, u), None => { tell(&app); Ok(()) } }
 }
 fn active(app: &AppHandle) -> Option<tauri::Webview> { let l = lock(&app.state::<Web>().active).clone(); app.get_webview(&l) }
-pub fn back(app: &AppHandle) { if let Some(v) = active(app) { let _ = v.eval("history.back()"); } }
+pub fn back(app: &AppHandle) { if crate::guest::big_back() { return; } if let Some(v) = active(app) { let _ = v.eval("history.back()"); } }
 /// Console mode is over: its full-screen browser would cover the desktop window.
 pub fn leave_big(app: &AppHandle) {
+    crate::guest::big_hide();
     if !app.state::<Web>().big.swap(false, Relaxed) { return; }
     if let Some(w) = app.get_window("web") { if !crate::quiet() { let _ = w.set_fullscreen(false); } let _ = w.hide(); }
 }
 /// Music goes on playing while it is out of sight.
 pub fn hide(app: &AppHandle) {
+    crate::guest::big_hide();
     if let Some(w) = app.get_window("web") { let _ = w.hide(); }
     if let Some(c) = crate::screens::console(app) { let _ = c.set_focus(); }
 }
@@ -608,7 +625,7 @@ pub fn web_do(app: AppHandle, state: State<Web>, action: String, value: Option<S
     let text = |e: tauri::Error| e.to_string();
     match (action.as_str(), value) {
         ("go", Some(v)) => { let u = address(&v).ok_or(tr("Bu adres açılamıyor"))?; match active(&app) { Some(p) if !plain(&u) => p.navigate(u).map_err(text)?, _ => add_tab(&app, u)? } }
-        ("new", v) => { drop(win); return web_open(app.clone(), Some(v.unwrap_or("https://duckduckgo.com/?q=".into())), state.big.load(Relaxed)); }
+        ("new", v) => { drop(win); return web_open(app.clone(), Some(v.unwrap_or("https://duckduckgo.com/?q=".into())), state.big.load(Relaxed), Some(true)); }
         ("back", _) => back(&app),
         ("forward", _) => if let Some(v) = active(&app) { v.eval("history.forward()").map_err(text)?; },
         ("reload", _) => if let Some(v) = active(&app) { v.reload().map_err(text)?; },
@@ -637,6 +654,7 @@ pub fn web_forget(app: AppHandle) -> Result<(), String> {
     // A page at the side uses the same files.
     if pop_do(app.clone(), "close".into(), None).is_ok() { std::thread::sleep(std::time::Duration::from_millis(1500)); }
     crate::media::forget_songs();
+    Prefs::patch(serde_json::json!({ "browserFrom": "" }))?;
     let side = !lock(&app.state::<Web>().docked).is_empty();
     if side { let _ = dock_do(app.clone(), "close".into()); if app.get_window("web").is_none() { std::thread::sleep(std::time::Duration::from_millis(1500)); } }
     crate::accounts::forget(&app);

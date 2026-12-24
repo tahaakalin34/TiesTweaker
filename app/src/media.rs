@@ -38,7 +38,7 @@ static SHOWN: Mutex<String> = Mutex::new(String::new());
 
 pub fn site_of(url: &str) -> String {
     let host = tauri::Url::parse(url).ok().and_then(|u| u.host_str().map(|h| h.trim_start_matches("www.").trim_start_matches("m.").to_string())).unwrap_or_default();
-    const SITES: &[(&str, &str)] = &[("music.youtube.com", "YouTube Music"), ("youtube.com", "YouTube"), ("twitch.tv", "Twitch"), ("kick.com", "Kick"), ("spotify.com", "Spotify"), ("soundcloud.com", "SoundCloud"), ("deezer.com", "Deezer"), ("tidal.com", "TIDAL"), ("music.apple.com", "Apple Music"), ("netflix.com", "Netflix")];
+    const SITES: &[(&str, &str)] = &[("music.youtube.com", "YouTube Music"), ("youtube.com", "YouTube"), ("twitch.tv", "Twitch"), ("kick.com", "Kick"), ("spotify.com", "Spotify"), ("soundcloud.com", "SoundCloud"), ("deezer.com", "Deezer"), ("tidal.com", "TIDAL"), ("music.apple.com", "Apple Music"), ("netflix.com", "Netflix"), ("discord.com", "Discord")];
     if host.starts_with("music.amazon.") { return "Amazon Music".into(); }
     SITES.iter().find(|(s, _)| host == *s || host.ends_with(&format!(".{s}"))).map(|s| s.1.to_string()).unwrap_or(host)
 }
@@ -132,7 +132,7 @@ pub fn media_now(app: AppHandle) -> Result<Vec<Playing>, String> {
                 let mut k = lock(&KNOWN);
                 let k = k.get_or_insert_with(HashMap::new);
                 if k.len() > 200 { k.clear(); }
-                if let Some(s) = k.get(&p.title).copied().or_else(|| site_in_title(titles.get_or_insert_with(window_titles), &p.title)) { k.insert(p.title.clone(), s); p.site = s.into(); } else { look_up(&p.title); }
+                if let Some(s) = k.get(&p.title).copied().or_else(|| crate::guest::site_of_title(&p.title)).or_else(|| site_in_title(titles.get_or_insert_with(window_titles), &p.title)) { k.insert(p.title.clone(), s); p.site = s.into(); } else { look_up(&p.title); }
             } else { p.site = p.app.clone(); }
             if let Some(c) = mixer.iter().find(|c| c.label == p.app) { (p.volume, p.muted) = (Some(c.volume), c.muted); }
         }
@@ -196,7 +196,7 @@ fn ghosts(out: &mut Vec<Playing>) {
 fn go_on(app: &AppHandle, site: &str) -> Result<(), String> {
     let (l, url) = (with_last(|l| l.get(site).cloned()).ok_or(tr("Bu şarkı artık kayıtlı değil"))?, home(site).ok_or(tr("Bu servis açılamıyor"))?);
     *lock(&CHOSEN) = (format!("last:{site}"), None);
-    if l.app == OWN { return browser::dock_open(app.clone(), url.into(), Some(screens::over(app))); }
+    if l.app == OWN { return browser::dock_open(app.clone(), url.into(), Some(screens::over(app)), None); }
     if l.app == site { if let Some(a) = crate::apps::list_apps()?.into_iter().find(|a| player_name(&a.name) == site) { crate::apps::launch_app(a.id)?; return Err(tf("{0} açılıyor. Açılınca çal düğmesine bir kez daha bas.", &[&site])); } }
     crate::outside::resume(app, site, url, &l.title)
 }

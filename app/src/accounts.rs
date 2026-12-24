@@ -26,7 +26,7 @@ fn homes() -> (PathBuf, PathBuf) {
 }
 
 #[derive(Serialize)]
-pub struct Service { name: &'static str, web: &'static str, login: &'static str, signed: bool }
+pub struct Service { name: &'static str, web: &'static str, login: &'static str, signed: bool, /** the linked browser that shows it with the account that is signed in there */ via: Option<&'static str> }
 #[derive(Serialize)]
 pub struct Accounts { from: String, browsers: Vec<Browser>, services: Vec<Service> }
 
@@ -43,6 +43,10 @@ pub fn forget(app: &AppHandle) {
     let _ = std::fs::remove_file(base().join("accounts.json"));
     if let Some(w) = app.get_window("seed") { let _ = w.destroy(); std::thread::sleep(Duration::from_millis(800)); }
 }
+
+/// Which browser shows this site: the linked one, unless the user signed in here, in ours.
+pub fn via(site: &str) -> Option<&'static str> { if name(site).is_none() || known(|k| k.get(site) == Some(&true)) { return None; } crate::guest::linked() }
+pub fn name(site: &str) -> Option<&'static str> { SERVICES.iter().find(|s| s.0 == site).map(|s| s.0) }
 
 /// The names of the cookies a page of ours would send to `url`.
 fn names(v: &tauri::Webview, url: &'static str, then: impl FnOnce(Vec<String>) + Send + 'static) {
@@ -68,12 +72,13 @@ pub fn accounts(app: AppHandle) -> Accounts {
     std::thread::sleep(Duration::from_millis(60));
     let (r, l) = homes();
     let known = known(|k| k.clone());
-    Accounts { from: Prefs::load().browser_from, browsers: cookies::browsers(&r, &l), services: SERVICES.iter().map(|s| Service { name: s.0, web: s.1, login: s.2, signed: known.get(s.0) == Some(&true) }).collect() }
+    Accounts { from: Prefs::load().browser_from, browsers: cookies::browsers(&r, &l), services: SERVICES.iter().map(|s| Service { name: s.0, web: s.1, login: s.2, signed: known.get(s.0) == Some(&true), via: via(s.0) }).collect() }
 }
 
 /// The user said yes and picked a browser. Copies what may be copied; says how many sites that signed in.
 #[tauri::command(async)]
 pub fn accounts_from(app: AppHandle, browser: String) -> Result<Accounts, String> {
+    if browser.is_empty() { Prefs::patch(serde_json::json!({ "browserFrom": "" }))?; return Ok(accounts(app)); }
     let (r, l) = homes();
     let b = cookies::browsers(&r, &l).into_iter().find(|b| b.name == browser).ok_or(tr("Bu tarayıcı bulunamadı"))?;
     Prefs::patch(serde_json::json!({ "browserFrom": b.name }))?;

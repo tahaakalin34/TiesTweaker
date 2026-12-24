@@ -12,6 +12,11 @@ pub fn fits(exe: &str) -> bool {
     let l = exe.to_lowercase();
     l.ends_with(".exe") && l.as_bytes().get(1..3) == Some(b":\\") && !l.contains("\\windows\\") && !games::helper(&games::stem(exe))
 }
+/// Where Windows looks for a program by its file name.
+pub fn app_path(file: &str) -> Option<String> {
+    let key = format!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{file}");
+    [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE].iter().find_map(|h| RegKey::predef(*h).open_subkey(&key).ok()?.get_value::<String, _>("").ok()).map(|p| p.trim_matches('"').to_string()).filter(|p| !p.is_empty())
+}
 /// Installed programs whose own exe Windows knows.
 pub fn installed() -> Vec<Program> {
     const KEY: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";

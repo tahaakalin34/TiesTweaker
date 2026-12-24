@@ -9,9 +9,12 @@ use windows::{core::Interface, Win32::{Foundation::HWND, System::{Com::*, Varian
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 const BROWSERS: &[&str] = &["msedge.exe", "chrome.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe", "zen.exe", "arc.exe", "chromium.exe", "librewolf.exe"];
-struct Open { window: isize, exe: String }
+pub struct Open { pub window: isize, pub exe: String }
 /// Browser windows, the one used last first.
-fn open() -> Vec<Open> {
+pub fn open() -> Vec<Open> { of(BROWSERS) }
+/// Windows of these programs, whatever they show.
+pub fn of_program(names: &[&str]) -> Vec<isize> { of(names).into_iter().map(|o| o.window).collect() }
+fn of(names: &[&str]) -> Vec<Open> {
     unsafe extern "system" fn each(w: windows_sys::Win32::Foundation::HWND, out: isize) -> i32 {
         let (mut class, mut pid) = ([0u16; 64], 0);
         if IsWindowVisible(w) == 0 || GetWindowTextLengthW(w) == 0 || !GetWindow(w, GW_OWNER).is_null() { return 1; }
@@ -23,7 +26,13 @@ fn open() -> Vec<Open> {
     let mut v: Vec<(isize, u32)> = vec![];
     unsafe { EnumWindows(Some(each), &mut v as *mut _ as isize) };
     let paths = ties_core::procs::Paths::new();
-    v.into_iter().filter_map(|(window, pid)| paths.of(pid).filter(|p| Path::new(p).file_name().is_some_and(|n| BROWSERS.contains(&n.to_string_lossy().to_lowercase().as_str()))).map(|exe| Open { window, exe })).collect()
+    v.into_iter().filter_map(|(window, pid)| paths.of(pid).filter(|p| Path::new(p).file_name().is_some_and(|n| names.contains(&n.to_string_lossy().to_lowercase().as_str()))).map(|exe| Open { window, exe })).collect()
+}
+
+/// The name a window has for the taskbar. A browser's window without tabs has its address in there.
+pub fn app_id(w: isize) -> Option<String> {
+    use windows::{core::GUID, Win32::{Foundation::PROPERTYKEY, UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow}}};
+    unsafe { let s: IPropertyStore = SHGetPropertyStoreForWindow(HWND(w as _)).ok()?; s.GetValue(&PROPERTYKEY { fmtid: GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3), pid: 5 }).ok().map(|v| v.to_string()) }
 }
 
 fn with_ui<T: Send>(f: impl FnOnce(&IUIAutomation, &IUIAutomationTreeWalker) -> Option<T> + Send) -> Option<T> {
@@ -119,7 +128,7 @@ fn start(exe: &str, url: &str) -> Result<(), String> {
 /// Opens `url`, or goes to the tab that is already there. True = it was already there.
 fn go(url: &Url, site: &str, last: &str) -> Result<bool, String> {
     if let Some(w) = to_tab(site, last) { USED.store(w, Relaxed); return Ok(true); }
-    match open().first() {
+    match open().iter().find(|o| !crate::guest::is_guest(o.window)) {
         Some(o) => { start(&o.exe, url.as_str())?; USED.store(o.window, Relaxed); }
         None if crate::quiet() => return Err(tr("Testler tarayıcı açmaz").into()),
         None => { crate::host::start(url.as_str(), "", "")?; USED.store(0, Relaxed); }

@@ -24,12 +24,12 @@
     <div class="qrow"><div>${T`Köşe göstergesi`}<small>${T`Oyundayken ping, RAM ve saat`}</small></div>${AL.sw(T('Köşe göstergesi'), prefs.hud, 'data-f id="hud"')}</div></div>
     <footer class="pfoot"><button type="button" class="btn btn--primary" data-f id="back">${T`Oyuna dön`}</button><button type="button" class="btn" data-f id="web">${T`Tarayıcı`}</button><button type="button" class="btn" data-f id="console">${T`Konsol`}</button></footer></aside>`);
   const fit = () => document.documentElement.style.setProperty('--k', innerHeight / 900); addEventListener('resize', fit); fit();
-  const pins = () => { $('#apps').innerHTML = prefs.pins.length ? `<h2>${T`Uygulamalar`}</h2><div class="pins">${prefs.pins.slice(0, 8).map(p => `<button type="button" class="app" data-f data-app="${esc(p.id)}"><i data-icon="${esc(p.id)}">${esc(p.name[0])}</i><span>${esc(p.name)}</span></button>`).join('')}</div>` : ''; AL.icons($('#apps')); };
+  const pins = () => { $('#apps').innerHTML = `<h2>${T`Uygulamalar`}</h2><div class="pins"><button type="button" class="app" data-f data-in="Discord">${AL.logo('Discord')}<span>Discord</span></button>${prefs.pins.filter(p => p.name !== 'Discord').slice(0, 7).map(p => `<button type="button" class="app" data-f data-app="${esc(p.id)}"><i data-icon="${esc(p.id)}">${esc(p.name[0])}</i><span>${esc(p.name)}</span></button>`).join('')}</div>`; AL.icons($('#apps')); };
   AL.paused = true; // nothing is read while the panel is closed
   const say = (t, bad = true) => { const m = $('#player .msg'); m.textContent = String(t || ''); m.classList.toggle('msg--bad', bad); };
   /** Shows Spotify's last song in the panel until something plays there. */
   const spotify = async () => { const l = await AL.invoke('media_now').catch(() => []), s = l.find(p => p.site === 'Spotify' && !p.last) || l.find(p => p.site === 'Spotify'); if (s) { await AL.invoke('media_choose', { id: s.id }); music.refresh(); } };
-  stage = AL.stage({ say, spotify, song: () => song, changed: () => {} });
+  stage = AL.stage({ say, spotify, song: () => song, changed: () => {}, hide: () => hide(true) });
   music = AL.music($('#player'), { big: true, onOpen: () => hide(true), onSong: p => { song = p; stage.song(); }, inside: async (url, name) => { await stage.open(url, name); if (name === 'Spotify') await spotify(); } }); mixer = AL.mixer($('#mixer')); pins();
 
   const pulse = async () => { $('#time').textContent = time(); try { const p = await AL.invoke('pulse'); $('#game').textContent = p.game || 'Ties Tweaker'; $('#stats').textContent = [p.ping == null ? T('İnternet yok') : `${Math.round(p.ping)} ms`, p.battery == null ? '' : T`%${p.battery} pil`].filter(Boolean).join(', '); if (!$('#empty').disabled && !$('#ram').dataset.done) $('#ram').textContent = T`%${p.load} dolu, ${AL.mb(p.availableMb)} boş`; } catch (e) {} };
@@ -57,6 +57,7 @@
     if (b.id === 'back') hide();
     else if (b.id === 'web') { try { await stage.open('https://www.google.com/', 'Web'); } catch (x) { fail(x); } }
     else if (b.id === 'console') { hide(true); AL.invoke('console_open').catch(fail); }
+    else if (b.dataset.in) { try { await stage.open('https://discord.com/app', 'Discord'); } catch (x) { fail(x); } }
     else if (b.dataset.app) { try { await AL.invoke('launch_app', { id: b.dataset.app }); hide(true); } catch (x) { fail(x); } }
     else if (b.id === 'hud') { try { await AL.setPrefs({ hud: b.getAttribute('aria-checked') !== 'true' }); AL.sound('ok'); } catch (x) { fail(x); } }
     else if (b.id === 'empty') { b.disabled = true; const r = $('#ram'); r.textContent = T('Boşaltılıyor, iki kez ölçüyoruz…'); try { const x = await AL.invoke('ram_empty'); r.textContent = x.freedMb > 0 ? T`${AL.mb(x.freedMb)} açıldı` : T('Açılacak yer yokmuş'); } catch (x) { r.textContent = String(x); } r.dataset.done = 1; b.disabled = false; if (open) b.focus(); }

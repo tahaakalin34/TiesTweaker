@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0
+- **Your Edge or Chrome account, without signing in again:** pick that browser once, and Spotify, YouTube, Kick and Twitch are shown by the browser itself, inside the overlay, with the account signed in there. No password or cookie is read. Our theme colours and ad blocker do not work in that window.
+- **Discord in the overlay:** your own Discord window moves into the frame and goes back to its place when you close it.
+- Settings > Browser can unlink the browser again.
+
+**Türkçe:** Edge ya da Chrome'u bir kez seçince Spotify, YouTube, Kick ve Twitch orada açık olan hesabınla, yeniden giriş istemeden açılır. Discord da overlay'e geldi.
+
 ## 0.10.0
 - **Six languages:** Turkish, English, German, Spanish, French and Italian. The app follows Windows, or pick one in the first tour or under Settings > General.
 - **Gentler sounds:** quieter, deeper and shorter. On by default, Settings > General > Soften the sounds.

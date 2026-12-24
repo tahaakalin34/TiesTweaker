@@ -72,7 +72,7 @@ pub fn media_pull(app: AppHandle, id: String, pop: Option<bool>) -> Result<Pulle
         Some(u) => (from(u, p.position, p.length), true),
         None => (guess(&p.title, &p.artist, &p.site).ok_or(tr("Adresi okunamadı. O sekmeyi tarayıcıda öne getirip tekrar dene."))?, false),
     };
-    if pop == Some(true) { browser::pop_open(app.clone(), Some(url.to_string()), None)?; } else { browser::dock_open(app.clone(), url.to_string(), Some(crate::screens::over(&app)))?; }
+    if pop == Some(true) { browser::pop_open(app.clone(), Some(url.to_string()), None)?; } else { browser::dock_open(app.clone(), url.to_string(), Some(crate::screens::over(&app)), Some(true))?; }
     let _ = media::media_do(app, id, "pause".into(), None);
     Ok(Pulled { exact })
 }

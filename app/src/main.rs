@@ -12,6 +12,7 @@ mod cloud;
 mod driver;
 mod elevate;
 mod find;
+mod guest;
 mod host;
 mod input;
 mod measure;
@@ -470,5 +471,5 @@ fn main() {
         })
         .build(tauri::generate_context!())
         .expect(tr("pencere açılamadı"))
-        .run(|app, e| if let tauri::RunEvent::Exit = e { clips::leave(); care::leave(); sessions::leave(&app.state::<App>()); app.state::<App>().stop_session(); });
+        .run(|app, e| if let tauri::RunEvent::Exit = e { guest::quit(); clips::leave(); care::leave(); sessions::leave(&app.state::<App>()); app.state::<App>().stop_session(); });
 }

@@ -75,7 +75,8 @@ Biten ve sırada olan her şey. İşaretsiz satırlar henüz yok, birini yapmak 
 ### Ties Tarayıcı
 - [x] uBlock Origin Lite ile reklam engelleme, sekmeler, Google ve Spotify girişi
 - [x] Spotify ayrı profilde ve engelleyicisiz açılır
-- [x] Oturumlar: tanıtımdan sonra bir kez izin ister. Firefox ve akrabalarından sadece bu sitelerin çerezleri kopyalanır. Edge, Chrome gibi oturumlarını kilitleyen tarayıcılarda kullanıcı her siteye bir kez kendisi girer
+- [x] Oturumlar: tanıtımdan sonra bir kez izin ister. Firefox ve akrabalarından sadece bu sitelerin çerezleri kopyalanır. Edge, Chrome gibi oturumlarını kilitleyen tarayıcılarda kilide dokunulmaz: siteyi o tarayıcının kendisi, açık hesapla, overlay'in çerçevesinde gösterir
+- [x] Discord overlay'de: kullanıcının kendi Discord penceresi çerçeveye gelir, kapatınca yerine döner
 
 ### Klipler
 - [x] Kısayolla son 15-120 saniye (Ctrl+Alt+F9). Görüntü Windows'un pencere yakalamasıyla alınır, ekran kartının kodlayıcısı sıkıştırır, oyuna kod girmez

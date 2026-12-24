@@ -64,7 +64,29 @@ fn items_in(l: &[Node], from: usize, to: usize, title: &str, sub: &str) -> Vec<S
     }
     out
 }
-fn library(l: &[Node]) -> Vec<Spot> { items_in(l, 0, l.len(), "listrow-title-", "listrow-subtitle-") }
+/// The library beside the middle, row by row. Spotify draws these rows in several ways: only the address somewhere in the row is sure.
+fn library(l: &[Node]) -> Vec<Spot> {
+    const KINDS: &[&str] = &["playlist", "album", "artist", "show", "collection"];
+    let (a, b) = main_part(l);
+    let rows: Vec<usize> = (0..l.len()).filter(|i| l[*i].role == "row" && !(a < b && (a..b).contains(i))).collect();
+    let mut out: Vec<Spot> = vec![];
+    for (k, &r) in rows.iter().enumerate() {
+        let end = rows.get(k + 1).copied().unwrap_or(l.len()).min(r + 60);
+        let end = (r + 1..end).find(|i| ["main", "complementary", "contentinfo", "navigation"].contains(&l[*i].role.as_str()) || l[*i].kind == 50015).unwrap_or(end);
+        let at = |i: &usize| l[*i].id.find("spotify:").and_then(|p| uri_in(&l[*i].id[p..], "")).filter(|u| u.split(':').nth(1).is_some_and(|k| KINDS.contains(&k)));
+        let Some(uri) = (r..end).find_map(|i| at(&i)) else { continue };
+        let buttons: Vec<usize> = (r + 1..end).filter(|i| l[*i].kind == BUTTON).collect();
+        let Some(&open) = buttons.first() else { continue };
+        let words = |a: usize, b: usize| (a..b).filter(|j| text(&l[*j])).map(|j| l[j].name.trim().to_string()).collect::<Vec<_>>();
+        let second = (r + 1..end).find(|i| l[*i].id.starts_with("listrow-subtitle-"));
+        let named = (r + 1..end).find(|i| l[*i].id.starts_with("listrow-title-")).and_then(|t| words(t + 1, second.unwrap_or(end)).into_iter().next());
+        let title = named.or_else(|| (r..open).map(|i| l[i].name.trim().to_string()).find(|n| !n.is_empty())).or_else(|| words(open, second.unwrap_or(end)).into_iter().next()).unwrap_or_else(|| l[open].name.trim().to_string());
+        let mut rest = second.map(|s| words(s + 1, end)).unwrap_or_default(); rest.dedup();
+        let play = *buttons.iter().rfind(|b| second.is_none_or(|s| **b < s)).unwrap_or(&open);
+        if !title.is_empty() && !out.iter().any(|s| s.item.uri == uri) { out.push(Spot { item: Item { uri, title, sub: rest.join(" ").replace(" ,", ",") }, open, play }); }
+    }
+    out
+}
 fn cards(l: &[Node]) -> Vec<Spot> { let (a, b) = main_part(l); items_in(l, a, b, "card-title-", "") }
 /// The songs in the middle: each with the number of its row and of its play button.
 struct Song { track: Track, row: usize, play: usize }
@@ -89,7 +111,7 @@ fn songs(l: &[Node]) -> Vec<Song> {
 }
 /// The bar at the bottom: what Spotify itself says it plays.
 #[derive(Clone, Debug, PartialEq, Default)]
-struct Bar { title: String, by: String, uri: String, position: f64, length: f64 }
+pub struct Bar { title: String, by: String, uri: String, position: f64, length: f64, pub shuffle: Option<bool>, /** 0 off, 1 the list, 2 this song */ pub repeat: Option<u8>, /** 0 to 1 */ pub volume: Option<f64> }
 /// Its buttons in order: shuffle, back, play, next, repeat, and the slider for the place in the song.
 fn bar_of(l: &[Node]) -> Option<(Bar, [usize; 5], usize)> {
     let secs = |s: &str| clock(s).then(|| s.trim().split(':').fold(0.0, |a, x| a * 60.0 + x.parse::<f64>().unwrap_or(0.0))).unwrap_or(0.0);
@@ -104,14 +126,15 @@ fn bar_of(l: &[Node]) -> Option<(Bar, [usize; 5], usize)> {
         let (uri, title) = link(&["track", "episode", "album"]).pop()?;
         let times: Vec<&str> = (a + 1..end).filter(|i| text(&l[*i]) && clock(&l[*i].name)).map(|i| l[i].name.trim()).collect();
         let (p, n) = l[s].value.split_once('/').map(|(p, n)| (secs(p), secs(n))).filter(|x| x.1 > 0.0).unwrap_or((times.first().map_or(0.0, |t| secs(t)), times.get(1).map_or(0.0, |t| secs(t))));
-        Some((Bar { title, by: by.join(", "), uri, position: p, length: n }, five, s))
+        Some((Bar { title, by: by.join(", "), uri, position: p, length: n, ..Default::default() }, five, s))
     })
 }
 fn view_of(l: &[Node]) -> View {
     let (a, b) = main_part(l);
     let lib = library(l);
     View {
-        signed: !lib.is_empty(), url: l.first().map(|n| n.value.clone()).unwrap_or_default(),
+        // A song in the bar needs an account too.
+        signed: !lib.is_empty() || bar_of(l).is_some(), url: l.first().map(|n| n.value.clone()).unwrap_or_default(),
         title: (a..b).find(|i| l[*i].role == "heading").map(|i| l[i].name.trim().to_string()).unwrap_or_default(),
         library: lib.into_iter().map(|s| s.item).collect(), tracks: songs(l).into_iter().map(|s| s.track).collect(), items: cards(l).into_iter().map(|s| s.item).collect()
     }
@@ -139,13 +162,32 @@ impl Page {
                 self.nodes.push(Node { kind, role: s(e.CachedAriaRole()), name: s(e.CachedName()), id: s(e.CachedAutomationId()), value });
                 self.parts.push(e);
             }
-            if let Some((b, ..)) = bar_of(&self.nodes) { *lock(&BAR) = Some((b, Instant::now())); }
+            if let Some((mut b, five, _)) = bar_of(&self.nodes) {
+                // The page has no word for "shuffle is on", but paints that button in the accent colour; repeat is a box with three states.
+                b.shuffle = self.parts[five[0]].CurrentClassName().ok().map(|c| c.to_string()).and_then(|c| if c.contains("accent") { Some(true) } else if c.contains("subdued") { Some(false) } else { None });
+                b.repeat = (self.nodes[five[4]].kind == 50002).then(|| self.parts[five[4]].GetCurrentPattern(UIA_TogglePatternId).and_then(|p| p.cast::<IUIAutomationTogglePattern>()).and_then(|p| p.CurrentToggleState()).ok()).flatten().map(|t| t.0.clamp(0, 2) as u8);
+                b.volume = self.loudness().and_then(|v| Some(v.CurrentValue().ok()? / v.CurrentMaximum().ok()?)).filter(|v| (0.0..=1.0).contains(v));
+                *lock(&BAR) = Some((b, Instant::now()));
+            }
             Some(())
+        }
+    }
+    /// Spotify's own volume: the slider after the one for the place in the song. Asked for alone, because a hand on a slider does not wait.
+    unsafe fn loudness(&self) -> Option<IUIAutomationRangeValuePattern> {
+        unsafe {
+            let c = self.ui.CreateCacheRequest().ok()?;
+            c.AddProperty(UIA_ValueValuePropertyId).ok()?;
+            let top = self.ui.ElementFromHandle(HWND(self.window as _)).ok()?;
+            let all = top.FindAllBuildCache(TreeScope_Descendants, &self.ui.CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(50015i32)).ok()?, &c).ok()?;
+            let list: Vec<_> = (0..all.Length().ok()?).filter_map(|i| all.GetElement(i).ok()).collect();
+            let i = list.iter().position(|e| e.GetCachedPropertyValue(UIA_ValueValuePropertyId).is_ok_and(|v| v.to_string().contains('/')))?;
+            list.get(i + 1)?.GetCurrentPattern(UIA_RangeValuePatternId).and_then(|v| v.cast()).ok().filter(|v: &IUIAutomationRangeValuePattern| v.CurrentMaximum().is_ok_and(|m| m > 0.0 && m <= 100.0))
         }
     }
     unsafe fn press(&self, i: usize) -> Option<()> {
         unsafe {
             let e = self.parts.get(i)?;
+            if self.nodes[i].kind == 50002 { if let Ok(p) = e.GetCurrentPattern(UIA_TogglePatternId).and_then(|p| p.cast::<IUIAutomationTogglePattern>()) { if p.Toggle().is_ok() { return Some(()); } } }
             if let Ok(p) = e.GetCurrentPattern(UIA_InvokePatternId).and_then(|p| p.cast::<IUIAutomationInvokePattern>()) { if p.Invoke().is_ok() { return Some(()); } }
             e.GetCurrentPattern(UIA_LegacyIAccessiblePatternId).and_then(|p| p.cast::<IUIAutomationLegacyIAccessiblePattern>()).and_then(|p| p.DoDefaultAction()).ok()
         }
@@ -349,27 +391,64 @@ pub fn now(app: &AppHandle) -> Option<media::Playing> {
     let known = lock(&BAR).clone();
     let playing = head.is_some();
     let other = head.as_ref().is_some_and(|h| known.as_ref().is_none_or(|b| h.0 != b.0.title));
-    if OPEN.load(Relaxed) && known.as_ref().is_none_or(|(_, at)| other && at.elapsed().as_millis() > 700 || at.elapsed().as_secs() >= 4) && BUSY.try_lock().is_ok() {
-        let app = app.clone();
-        std::thread::spawn(move || { let _ = on_page(&app, |p| { unsafe { p.read(); } Ok(()) }); });
-    }
+    refresh(app, other);
     let (mut bar, at) = known.or_else(|| other.then(|| (Bar::default(), Instant::now())))?;
-    if other { let h = head.unwrap(); bar = Bar { title: h.0, by: h.1, ..Default::default() }; }
+    if other { let h = head.unwrap(); bar = Bar { title: h.0, by: h.1, uri: String::new(), position: 0.0, length: 0.0, ..bar }; }
     if playing && bar.length > 0.0 { bar.position = (bar.position + at.elapsed().as_secs_f64()).min(bar.length); }
-    Some(media::Playing { id: "bar:Spotify".into(), app: by.into(), site: "Spotify".into(), title: bar.title, artist: bar.by, playing, position: bar.position, length: bar.length, can_next: true, can_prev: true, can_seek: bar.length > 0.0, has_art: true, ..Default::default() })
+    Some(media::Playing { id: "bar:Spotify".into(), app: by.into(), site: "Spotify".into(), title: bar.title, artist: bar.by, playing, position: bar.position, length: bar.length, can_next: true, can_prev: true, can_seek: bar.length > 0.0, has_art: true, shuffle: bar.shuffle, repeat: bar.repeat, volume: bar.volume.map(|v| v as f32), muted: bar.volume == Some(0.0), ..Default::default() })
 }
+/// While the panel shows it, the bar is read again every few seconds.
+fn refresh(app: &AppHandle, soon: bool) {
+    let old = lock(&BAR).as_ref().is_none_or(|(_, at)| soon && at.elapsed().as_millis() > 700 || at.elapsed().as_secs() >= 4);
+    if !OPEN.load(Relaxed) || !old || BUSY.try_lock().is_err() { return; }
+    let app = app.clone();
+    std::thread::spawn(move || { let _ = on_page(&app, |p| { unsafe { p.read(); } Ok(()) }); });
+}
+/// What Windows does not tell about a song that our unseen page plays: shuffle, repeat and Spotify's own volume.
+pub fn more_about(app: &AppHandle, title: &str) -> Option<Bar> {
+    guest::unseen_window("Spotify")?;
+    let b = lock(&BAR).as_ref().map(|b| b.0.clone());
+    refresh(app, b.as_ref().is_none_or(|b| b.title != title));
+    b.filter(|b| b.title == title)
+}
+pub fn has_volume() -> bool { lock(&BAR).as_ref().is_some_and(|b| b.0.volume.is_some()) }
 pub fn now_cover() -> Option<String> { let u = lock(&BAR).as_ref().map(|b| b.0.uri.clone())?; spot_cover(u) }
 /// Presses a button of that bar.
 pub fn key(app: &AppHandle, action: &str, value: f64) -> Result<(), String> {
     let action = action.to_string();
     on_page(app, move |p| unsafe {
+        if action == "volume" {
+            if let Some(v) = p.loudness() {
+                let to = value.clamp(0.0, 1.0);
+                v.CurrentMaximum().and_then(|m| v.SetValue(to * m)).map_err(|_| tr("Oynatıcı bunu kabul etmedi"))?;
+                if let Some((b, _)) = lock(&BAR).as_mut() { b.volume = Some(to); }
+                return Ok(());
+            }
+        }
         // Just opened, the bar fills after the rest.
         p.until(20, |l| bar_of(l).is_some());
         let (bar, b, s) = bar_of(&p.nodes).ok_or(tr("Spotify'da çalacak bir şarkı seç"))?;
+        if action == "shuffle" || action == "repeat" {
+            // One button walks through its states (shuffle may have a third, "smart" one): press until it shows the wanted one.
+            let state = || lock(&BAR).as_ref().and_then(|b| if action == "shuffle" { b.0.shuffle.map(|s| s as u8) } else { b.0.repeat });
+            let mut at = if action == "shuffle" { b[0] } else { b[4] };
+            for _ in 0..3 {
+                let before = state();
+                if before == Some(value as u8) { return Ok(()); }
+                p.press(at).ok_or(tr("Oynatıcı bunu kabul etmedi"))?;
+                std::thread::sleep(Duration::from_millis(250));
+                p.read();
+                if before.is_none() { return Ok(()); }
+                at = bar_of(&p.nodes).map(|(_, b, _)| if action == "shuffle" { b[0] } else { b[4] }).ok_or(tr(SILENT))?;
+            }
+            return if state() == Some(value as u8) { Ok(()) } else { Err(tr("Oynatıcı bunu kabul etmedi").into()) };
+        }
         let plays = |w: isize| { let mut b = [0u16; 400]; let n = GetWindowTextW(w as _, b.as_mut_ptr(), 400); String::from_utf16_lossy(&b[..n.max(0) as usize]).contains(" • ") };
         match action.as_str() {
             "play" if plays(p.window) => return Ok(()), "pause" if !plays(p.window) => return Ok(()),
-            "play" | "pause" | "toggle" => p.press(b[2]), "next" => p.press(b[3]), "prev" => p.press(b[1]), "shuffle" => p.press(b[0]),
+            "play" | "pause" | "toggle" => p.press(b[2]), "next" => p.press(b[3]), "prev" => p.press(b[1]),
+            // The button before the volume.
+            "mute" => (s + 1..p.nodes.len()).find(|i| p.nodes[*i].kind == 50015).and_then(|v| (s + 1..v).rev().find(|i| p.nodes[*i].kind == BUTTON)).and_then(|i| p.press(i)),
             "seek" if bar.length > 0.0 => p.parts[s].GetCurrentPattern(UIA_RangeValuePatternId).and_then(|v| v.cast::<IUIAutomationRangeValuePattern>()).and_then(|v| v.SetValue((value / bar.length).clamp(0.0, 1.0) * v.CurrentMaximum()?)).ok(),
             _ => return Err(tr("Geçersiz istek").into())
         }.ok_or(tr("Oynatıcı bunu kabul etmedi"))?;
@@ -410,6 +489,21 @@ mod tests {
     const A: &str = "2hysf5vKe9xbskcoD3sFNj"; const B: &str = "37i9dQZF1DZ06evO1t4fWE";
     fn t(s: &str) -> Node { n(TEXT, "description", s, "", "") }
     fn b(s: &str) -> Node { n(BUTTON, "button", s, "", "") }
+    /// The rows as a signed-in page has them today: no title of their own, the address on an empty group between the buttons.
+    #[test]
+    fn library_rows_without_titles() {
+        let mut l = vec![n(50030, "document", "x", "RootWebArea", "https://open.spotify.com/"), n(50026, "navigation", "", "", ""), n(50028, "grid", "Kitaplığın", "", ""), n(50029, "row", "", "", "")];
+        for (id, name, pin, sub) in [(format!("playlist:{A}"), "Gece", true, vec!["Çalma listesi", " • ", "ben"]), ("collection:your-episodes".into(), "Bölümler", false, vec!["Kaydedilenler"]), ("user:x:folder:1".into(), "Klasör", false, vec!["3 liste"])] {
+            l.extend([n(50029, "row", name, "", ""), n(50029, "gridcell", name, "", ""), n(50026, "group", name, "", ""), b(&format!("{name} {}", sub.join(""))), n(50026, "group", "", &format!("onClickHintspotify:{id}"), ""), n(50026, "group", "", "", ""), b(&format!("Çal: {name}")), n(50026, "group", "", &format!("listrow-subtitle-spotify:{id}"), "")]);
+            if pin { l.push(n(50006, "img", "Sabitlendi", "", "")); }
+            l.extend(sub.into_iter().map(t));
+        }
+        l.extend([n(50015, "slider", "", "", "400"), b("x"), n(50026, "main", "", "", ""), n(50029, "row", "Başka", "", ""), n(50026, "group", "", &format!("onClickHintspotify:album:{B}"), ""), b("y")]);
+        let v = library(&l);
+        assert_eq!(v.iter().map(|s| (s.item.uri.as_str(), s.item.title.as_str(), s.item.sub.as_str())).collect::<Vec<_>>(), [(format!("spotify:playlist:{A}").as_str(), "Gece", "Çalma listesi • ben"), ("spotify:collection:your-episodes", "Bölümler", "Kaydedilenler")]);
+        assert_eq!((l[v[0].open].name.as_str(), l[v[0].play].name.as_str()), ("Gece Çalma listesi • ben", "Çal: Gece"));
+        assert!(view_of(&l).signed);
+    }
     fn page() -> Vec<Node> {
         let mut l = vec![n(50030, "document", "x", "RootWebArea", &format!("https://open.spotify.com/playlist/{A}")), n(50026, "navigation", "", "", ""), n(50028, "grid", "Kitaplığın", "", "")];
         for (id, name, sub) in [(format!("playlist:{A}"), "Gece", "Çalma listesi • ben"), ("collection:tracks".into(), "Beğenilen Şarkılar", "194 şarkı")] {
@@ -435,7 +529,7 @@ mod tests {
         let mut l = vec![n(50030, "document", "x", "RootWebArea", "https://open.spotify.com/"), n(50026, "complementary", "bar", "", ""), n(LINK, "link", "Kapak", "", "https://open.spotify.com/intl-tr/album/b"), b("Büyüt"), n(LINK, "link", "Bir", "", "https://open.spotify.com/intl-tr/album/b"), n(LINK, "link", "Ayşe", "", "https://open.spotify.com/intl-tr/artist/a"), b("ekle"),
             b("karışık"), b("önceki"), b("çal"), b("sonraki"), n(50002, "checkbox", "yinele", "", ""), t("1:05"), n(50015, "slider", "yer", "", "1:05/3:20"), t("3:20"), b("sessiz"), n(50015, "slider", "ses", "", "50"), n(50026, "main", "", "", "")];
         let (bar, five, s) = bar_of(&l).unwrap();
-        assert_eq!(bar, Bar { title: "Bir".into(), by: "Ayşe".into(), uri: "spotify:album:b".into(), position: 65.0, length: 200.0 });
+        assert_eq!(bar, Bar { title: "Bir".into(), by: "Ayşe".into(), uri: "spotify:album:b".into(), position: 65.0, length: 200.0, ..Default::default() });
         assert_eq!(five.map(|i| l[i].name.as_str()), ["karışık", "önceki", "çal", "sonraki", "yinele"]); assert_eq!(l[s].name, "yer");
         l.retain(|x| x.kind != LINK); assert!(bar_of(&l).is_none());
     }

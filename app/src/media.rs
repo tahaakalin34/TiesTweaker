@@ -9,7 +9,7 @@ use tauri::AppHandle;
 use ties_core::games::base64;
 use windows::{
     core::Interface,
-    Media::Control::{GlobalSystemMediaTransportControlsSession as Session, GlobalSystemMediaTransportControlsSessionManager as Manager, GlobalSystemMediaTransportControlsSessionPlaybackStatus as State},
+    Media::{MediaPlaybackAutoRepeatMode, Control::{GlobalSystemMediaTransportControlsSession as Session, GlobalSystemMediaTransportControlsSessionManager as Manager, GlobalSystemMediaTransportControlsSessionPlaybackStatus as State}},
     Storage::Streams::DataReader,
     Win32::{Media::Audio::*, System::Com::{CoCreateInstance, CoInitializeEx, CLSCTX_ALL, COINIT_MULTITHREADED}},
 };
@@ -20,7 +20,7 @@ pub struct Playing {
     pub id: String, pub app: String, pub title: String, pub artist: String, pub album: String, pub playing: bool,
     /// Seconds. Zero length = the player does not say.
     pub position: f64, pub length: f64,
-    pub can_next: bool, pub can_prev: bool, pub can_seek: bool, pub shuffle: Option<bool>, pub has_art: bool, pub current: bool,
+    pub can_next: bool, pub can_prev: bool, pub can_seek: bool, pub shuffle: Option<bool>, /** 0 off, 1 the list, 2 this song */ pub repeat: Option<u8>, pub has_art: bool, pub current: bool,
     /// The site or service when we can tell, e.g. YouTube playing in Edge.
     pub site: String,
     /// 0 to 1. None = this source has no volume of its own.
@@ -35,6 +35,8 @@ const OWN: &str = "Ties Tarayıcı";
 /// buttons to the next one.
 static CHOSEN: Mutex<(String, Option<Instant>)> = Mutex::new((String::new(), None));
 static SHOWN: Mutex<String> = Mutex::new(String::new());
+/// The source whose shuffle, repeat and volume belong to our unseen Spotify page.
+static PAGED: Mutex<String> = Mutex::new(String::new());
 
 pub fn site_of(url: &str) -> String {
     let host = tauri::Url::parse(url).ok().and_then(|u| u.host_str().map(|h| h.trim_start_matches("www.").trim_start_matches("m.").to_string())).unwrap_or_default();
@@ -100,7 +102,8 @@ fn from_windows() -> Result<Vec<Playing>, String> {
         if let Ok(b) = s.GetPlaybackInfo() {
             p.playing = b.PlaybackStatus().is_ok_and(|x| x == State::Playing);
             p.shuffle = b.IsShuffleActive().and_then(|x| x.Value()).ok();
-            if let Ok(c) = b.Controls() { (p.can_next, p.can_prev, p.can_seek) = (c.IsNextEnabled().unwrap_or(false), c.IsPreviousEnabled().unwrap_or(false), c.IsPlaybackPositionEnabled().unwrap_or(false)); if !c.IsShuffleEnabled().unwrap_or(false) { p.shuffle = None; } }
+            if let Ok(c) = b.Controls() { (p.can_next, p.can_prev, p.can_seek) = (c.IsNextEnabled().unwrap_or(false), c.IsPreviousEnabled().unwrap_or(false), c.IsPlaybackPositionEnabled().unwrap_or(false)); if !c.IsShuffleEnabled().unwrap_or(false) { p.shuffle = None; }
+                if c.IsRepeatEnabled().unwrap_or(false) { p.repeat = b.AutoRepeatMode().and_then(|x| x.Value()).ok().map(|m| match m { MediaPlaybackAutoRepeatMode::List => 1, MediaPlaybackAutoRepeatMode::Track => 2, _ => 0 }); } }
         }
         if let Ok(t) = s.GetTimelineProperties() {
             p.length = t.EndTime().map(secs).unwrap_or(0.0);
@@ -127,6 +130,8 @@ pub fn media_now(app: AppHandle) -> Result<Vec<Playing>, String> {
     let mixer = mixer().unwrap_or_default();
     let mut titles = None;
     for mut p in from_windows()? {
+        // Tests with a stand-in page: the real Spotify of whoever sits here is not part of them.
+        #[cfg(debug_assertions)] if std::env::var_os("TIES_SPOTIFY").is_some() && p.id.contains("spotify") { continue; }
         if p.app == OWN {
             if out[..tabs].iter().any(|t| t.title == p.title) { continue; }
             if plain { (p.id, p.site) = (format!("own:{}", p.title), "Spotify".into()); } else if tabs > 0 { continue; }
@@ -141,7 +146,16 @@ pub fn media_now(app: AppHandle) -> Result<Vec<Playing>, String> {
         }
         out.push(p);
     }
-    if !out.iter().any(|p| p.site == "Spotify") { if let Some(mut p) = crate::spot::now(&app) { if let Some(c) = mixer.iter().find(|c| c.label == p.app) { (p.volume, p.muted) = (Some(c.volume), c.muted); } out.push(p); } }
+    if !out.iter().any(|p| p.site == "Spotify") { if let Some(mut p) = crate::spot::now(&app) { if p.volume.is_some() { } else if let Some(c) = mixer.iter().find(|c| c.label == p.app) { (p.volume, p.muted) = (Some(c.volume), c.muted); } out.push(p); } }
+    // Played by our unseen page: Windows knows the song, the page knows the rest.
+    let mut paged = String::new();
+    if let Some(p) = out.iter_mut().find(|p| p.site == "Spotify" && !p.last) {
+        if let Some(b) = crate::spot::more_about(&app, &p.title) {
+            (p.shuffle, p.repeat, paged) = (b.shuffle, b.repeat, p.id.clone());
+            if let Some(v) = b.volume { (p.volume, p.muted) = (Some(v as f32), v == 0.0); }
+        }
+    }
+    *lock(&PAGED) = paged;
     out.sort_by_key(|p| (!p.playing, !p.current));
     note(&app, &out);
     ghosts(&mut out);
@@ -231,9 +245,10 @@ fn art(id: &str) -> Option<String> {
 pub fn media_do(app: AppHandle, id: String, action: String, value: Option<f64>) -> Result<(), String> {
     if *lock(&SHOWN) == id { let mut c = lock(&CHOSEN); if c.0 != id || c.1.is_some() { *c = (id.clone(), Some(Instant::now())); } }
     if let Some(site) = id.strip_prefix("last:") { return if ["play", "toggle"].contains(&action.as_str()) { go_on(&app, site) } else { Err(tr("Önce şarkıyı başlat").into()) }; }
+    let bar = id == "bar:Spotify";
+    if (bar || *lock(&PAGED) == id) && (["shuffle", "repeat"].contains(&action.as_str()) || ["volume", "mute"].contains(&action.as_str()) && crate::spot::has_volume()) { return crate::spot::key(&app, &action, value.unwrap_or(0.0)); }
     if outside(&id) { return Err(tr("Testler başka programların müziğine dokunmaz").into()); }
     if let Some(l) = id.strip_prefix("tab:") { return browser::steer(&app, l, &action, value.unwrap_or(0.0)); }
-    let bar = id == "bar:Spotify";
     if bar && !["volume", "mute"].contains(&action.as_str()) { return crate::spot::key(&app, &action, value.unwrap_or(0.0)); }
     if ["volume", "mute"].contains(&action.as_str()) {
         let name = if bar { crate::guest::linked().map(str::to_string).unwrap_or_default() } else { player_name(&id) };
@@ -245,6 +260,7 @@ pub fn media_do(app: AppHandle, id: String, action: String, value: Option<f64>) 
     let r = match action.as_str() {
         "toggle" => s.TryTogglePlayPauseAsync(), "play" => s.TryPlayAsync(), "pause" => s.TryPauseAsync(), "next" => s.TrySkipNextAsync(), "prev" => s.TrySkipPreviousAsync(),
         "seek" => s.TryChangePlaybackPositionAsync((value.unwrap_or(0.0).clamp(0.0, 86_400.0) * 1e7) as i64), "shuffle" => s.TryChangeShuffleActiveAsync(value == Some(1.0)),
+        "repeat" => s.TryChangeAutoRepeatModeAsync(match value.unwrap_or(0.0) as i32 { 1 => MediaPlaybackAutoRepeatMode::List, 2 => MediaPlaybackAutoRepeatMode::Track, _ => MediaPlaybackAutoRepeatMode::None }),
         _ => return Err(tr("Geçersiz istek").into()),
     };
     match r.and_then(|a| a.join()) { Ok(true) => Ok(()), Ok(false) => Err(tr("Oynatıcı bunu kabul etmedi").into()), Err(e) => Err(e.message()) }

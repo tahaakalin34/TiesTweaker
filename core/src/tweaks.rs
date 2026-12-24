@@ -91,7 +91,7 @@ pub static GAME_CATALOG: &[GameTweak] = &[
     GameTweak { id: "gpu", title: "Güçlü ekran kartını kullan", what: "İki ekran kartı olan bilgisayarlarda oyunu her zaman hızlı olanla açar.", cost: "Laptopta pil çabuk biter.",
         op: |exe| Op { place: Place::AppDx { exe, key: "GpuPreference" }, on: Target::Text("2"), off: Target::Absent, default_on: false } },
     GameTweak { id: "windowed", title: "Pencereli oyun optimizasyonu", what: "Bu oyunu çerçevesiz modda daha az gecikmeli sunum yoluna alır. DirectX 10 ve 11 oyunlarında işe yarar.", cost: "Nadiren görüntü sorunu çıkarır.",
-        op: |exe| Op { place: Place::AppDx { exe, key: "SwapEffectUpgradeEnable" }, on: Target::Text("1"), off: Target::Absent, default_on: false } },
+        op: |exe| Op { place: Place::AppDx { exe, key: "SwapEffectUpgradeEnable" }, on: Target::Text("1"), off: Target::Text("0"), default_on: false } },
     GameTweak { id: "fso", title: "Tam ekran optimizasyonunu kapat", what: "Oyunu eski tip, gerçek tam ekranda çalıştırır. Eski DirectX 9 ve 11 oyunlarında takılmayı çözebilir.", cost: "Alt+Tab yavaşlar. Yeni oyunlarda faydası olmaz.",
         op: |exe| Op { place: Place::AppLayer { exe, flag: "DISABLEDXMAXIMIZEDWINDOWEDMODE" }, on: Target::Num(1), off: Target::Absent, default_on: false } },
     GameTweak { id: "dpi", title: "Windows ölçeklemesini kapat", what: "Yüksek çözünürlüklü ekranda bulanık açılan eski oyunları netleştirir.", cost: "Oyunun menüsü küçük kalabilir.",
@@ -225,12 +225,12 @@ impl<S: Sys> Engine<S> {
     // ---------- state ----------
     fn read_all(&self, ops: &[Op]) -> Result<Vec<Val>, String> { ops.iter().map(|o| self.sys.read(o.place)).collect() }
     fn read_like(&self, ops: &[Op], like: &[Val]) -> Result<Vec<Val>, String> { ops.iter().zip(like).map(|(o, v)| self.sys.read_like(o.place, v)).collect() }
-    fn is_on(ops: &[Op], now: &[Val]) -> bool {
-        ops.iter().zip(now).all(|(o, v)| if *v == Val::Absent { o.default_on } else { *v == o.on.value(v) })
+    fn is_on(&self, ops: &[Op], now: &[Val]) -> bool {
+        ops.iter().zip(now).all(|(o, v)| if *v == Val::Absent { self.sys.unset(o.place).unwrap_or(o.default_on) } else { *v == o.on.value(v) })
     }
     /// Always the live Windows value, never what we remember doing.
-    pub fn state(&self, t: &Tweak) -> Result<bool, String> { let o = of(t); Ok(Self::is_on(&o, &self.read_all(&o)?)) }
-    pub fn state_of(&self, id: &str) -> Result<bool, String> { let o = ops(id).ok_or(tr("Böyle bir ayar yok"))?; Ok(Self::is_on(&o, &self.read_all(&o)?)) }
+    pub fn state(&self, t: &Tweak) -> Result<bool, String> { let o = of(t); Ok(self.is_on(&o, &self.read_all(&o)?)) }
+    pub fn state_of(&self, id: &str) -> Result<bool, String> { let o = ops(id).ok_or(tr("Böyle bir ayar yok"))?; Ok(self.is_on(&o, &self.read_all(&o)?)) }
 
     pub fn list(&self) -> Vec<View> {
         CATALOG.iter().map(|t| {
@@ -248,7 +248,7 @@ impl<S: Sys> Engine<S> {
     fn change(&self, id: &str, on: bool, session: Option<&str>) -> Result<(), String> {
         let t = &ops(id).ok_or(tr("Böyle bir ayar yok"))?[..];
         let before = self.read_all(t)?;
-        if Self::is_on(t, &before) == on { return Ok(()); }
+        if self.is_on(t, &before) == on { return Ok(()); }
         let after: Vec<Val> = t.iter().zip(&before).map(|(o, v)| if on { o.on } else { o.off }.value(v)).collect();
         self.commit(id, t, on, before, after, session)
     }
@@ -353,7 +353,7 @@ mod tests {
     use std::{cell::{Cell, RefCell}, collections::{HashMap, HashSet}};
 
     #[derive(Default)]
-    struct Fake { vals: RefCell<HashMap<Place, Val>>, plans: RefCell<HashMap<(String, Place), u32>>, fail_after: Cell<Option<u32>> }
+    struct Fake { unset: Cell<Option<bool>>, vals: RefCell<HashMap<Place, Val>>, plans: RefCell<HashMap<(String, Place), u32>>, fail_after: Cell<Option<u32>> }
     impl Sys for Fake {
         fn read_like(&self, p: Place, like: &Val) -> Result<Val, String> {
             let (Place::Power { .. }, Val::Power { plan, .. }) = (p, like) else { return self.read(p) };
@@ -369,6 +369,7 @@ mod tests {
             self.vals.borrow_mut().insert(p, v.clone()); Ok(())
         }
         fn plan_exists(&self, _: &str) -> bool { true }
+        fn unset(&self, _: Place) -> Option<bool> { self.unset.get() }
     }
     fn engine(name: &str) -> Engine<Fake> {
         // Each test owns a fresh folder. Never point `journal` at anything outside it.
@@ -409,6 +410,22 @@ mod tests {
         assert!(e.set("game_mode", false).is_err());
         assert!(e.journal.is_dir());
         assert_eq!(e.state(find("game_mode").unwrap()), Ok(true));
+    }
+    /// Nothing is stored, but Windows does it by itself: shown as on, can be turned off, and undoing leaves nothing behind again.
+    #[test]
+    fn on_by_windows_own_choice() {
+        for id in ["hags", "vrr", "windowed", r"windowed@C:\Games\G\g.exe"] {
+            let e = engine("unset");
+            assert_eq!(e.state_of(id), Ok(false), "{id}");
+            e.sys.unset.set(Some(true));
+            assert_eq!(e.state_of(id), Ok(true), "{id}");
+            e.set(id, true).unwrap();
+            assert!(e.entries().unwrap().is_empty(), "{id}");
+            e.set(id, false).unwrap();
+            assert_eq!(e.state_of(id), Ok(false), "{id}");
+            e.set(id, true).unwrap();
+            assert_eq!((e.state_of(id), e.read_all(&ops(id).unwrap()).unwrap().iter().all(|v| *v == Val::Absent)), (Ok(true), true), "{id}");
+        }
     }
     #[test]
     fn game_profile_leaves_no_trace() {

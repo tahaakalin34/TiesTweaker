@@ -15,6 +15,8 @@ pub struct Context {
     pub screen: Option<String>, pub power: Option<String>, pub battery: Option<bool>, pub ram_mts: Option<u16>, pub cpu_max: Option<u32>,
     pub hags: Option<bool>, pub integrity: Option<bool>,
     pub tweaks: Vec<String>,
+    /// Settings Windows switched on by itself were read as such. Older notes called them off.
+    pub live: bool,
 }
 #[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
@@ -44,7 +46,7 @@ pub fn context(g: &Game, tweaks: Vec<String>) -> Context {
     Context {
         gpu: card.map(|c| c.name.clone()), driver: card.and_then(|c| { let v = c.driver_version.as_deref()?; Some(if c.name.contains("NVIDIA") { crate::drivers::nvidia_version(v) } else { None }.unwrap_or_else(|| v.into())) }), windows: scan::windows_full(), build: build(g),
         screen: screen.map(|d| format!("{}x{}, {} Hz", d.width, d.height, d.hz)), power: s.power.plan_name, battery: s.power.on_battery, cpu_max: s.power.cpu_max_percent,
-        ram_mts: s.ram_modules.iter().filter_map(|m| m.running_mts).min(), hags: s.windows.hags, integrity: s.windows.memory_integrity, tweaks,
+        ram_mts: s.ram_modules.iter().filter_map(|m| m.running_mts).min(), hags: s.windows.hags, integrity: s.windows.memory_integrity, tweaks, live: true,
     }
 }
 fn build(g: &Game) -> Option<String> {
@@ -132,6 +134,9 @@ fn changes(old: &Context, new: &Context) -> Vec<Change> {
     if old.build.is_some() && new.build.is_some() && old.build != new.build { out.push(Change { what: "Oyun güncellendi".into(), from: String::new(), to: String::new() }); }
     // HAGS and memory integrity are tweaks of ours too: named once is enough.
     let said = |t: &str| out.iter().any(|c: &Change| t.contains(c.what.as_str()));
+    // Notes from before we asked Windows for its own defaults say nothing about these.
+    let unsure = |t: &str| old.live != new.live && (["windowed", "hags", "vrr", "memory_integrity"].iter().any(|id| crate::tweaks::CATALOG.iter().any(|c| c.id == *id && c.title == t)) || crate::tweaks::GAME_CATALOG.iter().any(|c| c.id == "windowed" && c.title == t));
+    let said = |t: &str| said(t) || unsure(t);
     let more: Vec<Change> = new.tweaks.iter().filter(|t| !old.tweaks.contains(t) && !said(t)).map(|t| (t, "kapalı", "açık")).chain(old.tweaks.iter().filter(|t| !new.tweaks.contains(t) && !said(t)).map(|t| (t, "açık", "kapalı")))
         .map(|(t, a, b)| Change { what: t.clone(), from: a.into(), to: b.into() }).collect();
     out.extend(more);

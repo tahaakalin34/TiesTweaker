@@ -1,6 +1,6 @@
 //! Reading and writing one setting. `Real` talks to Windows; tests use a fake.
 use crate::lang::tr;
-use crate::{ffi, nvidia, power, startup};
+use crate::{ffi, live, nvidia, power, startup};
 use serde::{Deserialize, Serialize};
 use std::io::ErrorKind;
 use winreg::{enums::*, RegKey};
@@ -40,6 +40,8 @@ pub trait Sys {
     /// Reads from where `like` came from; only power plans have more than one place.
     fn read_like(&self, p: Place, like: &Val) -> Result<Val, String> { let _ = like; self.read(p) }
     fn plan_exists(&self, id: &str) -> bool;
+    /// What Windows does when nothing is stored there: Some(true) = it behaves as if the "on" value stood there. None = the list knows.
+    fn unset(&self, p: Place) -> Option<bool> { let _ = p; None }
 }
 
 /// `sandbox` redirects every registry path under one HKCU key, so tests never touch real settings.
@@ -126,6 +128,18 @@ impl Real {
 }
 
 impl Sys for Real {
+    fn unset(&self, p: Place) -> Option<bool> {
+        if self.sandbox.is_some() { return None; }
+        match p {
+            Place::Dword { name: "HwSchMode", .. } => live::hags(),
+            Place::Dword { path, name: "Enabled", .. } if path.ends_with("HypervisorEnforcedCodeIntegrity") => live::memory_integrity().map(|on| !on),
+            Place::DxFlag("VRROptimizeEnable") => Some(live::vrr()),
+            Place::DxFlag("SwapEffectUpgradeEnable") => Some(live::windowed()),
+            // A game without its own choice follows the general one.
+            Place::AppDx { key: "SwapEffectUpgradeEnable", .. } => match self.read(Place::DxFlag("SwapEffectUpgradeEnable")) { Ok(Val::Text(v)) => Some(v != "0"), Ok(_) => Some(live::windowed()), Err(_) => None },
+            _ => None,
+        }
+    }
     fn read_like(&self, p: Place, like: &Val) -> Result<Val, String> {
         match (p, like) { (Place::Power { sub, setting, plugged }, Val::Power { plan, .. }) => self.power(plan, sub, setting, plugged), _ => self.read(p) }
     }

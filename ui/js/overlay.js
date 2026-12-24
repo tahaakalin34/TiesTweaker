@@ -18,7 +18,7 @@
   }
 
   let prefs = await AL.invoke('get_prefs'), music, mixer, stage, song = null, timer, open = false;
-  document.body.insertAdjacentHTML('afterbegin', `<div class="shade" id="shade"></div><aside class="panel" id="panel" aria-label="Overlay"><header class="phead"><span class="mark" aria-hidden="true"></span><div><b id="game"></b><small id="stats"></small></div><time id="time"></time></header>
+  document.body.insertAdjacentHTML('afterbegin', `<div class="shade" id="shade"></div><aside class="panel" id="panel" aria-label="Overlay"><i class="glow" aria-hidden="true"></i><header class="phead"><span class="mark" aria-hidden="true"></span><div><b id="game"></b><small id="stats"></small></div><time id="time"></time></header>
     <p class="warn-box" id="warn" hidden></p><div class="pbody"><div class="music" id="player"></div><h2>${T`Ses`}</h2><div id="mixer"></div><div id="apps"></div><h2>${T`Hızlı işler`}</h2>
     <div class="qrow"><div>RAM<small id="ram"></small></div><button type="button" class="btn btn--sm" data-f id="empty">${T`RAM'i boşalt`}</button></div>
     <div class="qrow"><div>${T`Köşe göstergesi`}<small>${T`Oyundayken ping, RAM ve saat`}</small></div>${AL.sw(T('Köşe göstergesi'), prefs.hud, 'data-f id="hud"')}</div></div>
@@ -30,24 +30,26 @@
   /** Shows Spotify's last song in the panel until something plays there. */
   const spotify = async () => { const l = await AL.invoke('media_now').catch(() => []), s = l.find(p => p.site === 'Spotify' && !p.last) || l.find(p => p.site === 'Spotify'); if (s) { await AL.invoke('media_choose', { id: s.id }); music.refresh(); } };
   stage = AL.stage({ say, spotify, song: () => song, changed: () => {}, hide: () => hide(true) });
-  music = AL.music($('#player'), { big: true, onOpen: () => hide(true), onSong: p => { song = p; stage.song(); }, inside: async (url, name) => { await stage.open(url, name); if (name === 'Spotify') await spotify(); } }); mixer = AL.mixer($('#mixer')); pins();
+  music = AL.music($('#player'), { big: true, onArt: s => AL.glow($('.panel>.glow'), s), onOpen: () => hide(true), onSong: p => { song = p; stage.song(); }, inside: async (url, name) => { await stage.open(url, name); if (name === 'Spotify') await spotify(); } }); mixer = AL.mixer($('#mixer')); pins();
 
   const pulse = async () => { $('#time').textContent = time(); try { const p = await AL.invoke('pulse'); $('#game').textContent = p.game || 'Ties Tweaker'; $('#stats').textContent = [p.ping == null ? T('İnternet yok') : `${Math.round(p.ping)} ms`, p.battery == null ? '' : T`%${p.battery} pil`].filter(Boolean).join(', '); if (!$('#empty').disabled && !$('#ram').dataset.done) $('#ram').textContent = T`%${p.load} dolu, ${AL.mb(p.availableMb)} boş`; } catch (e) {} };
   const nav = AL.nav({ scope: () => document.body, back: () => stage.back() || hide(), busy: () => !open, first: () => { if (stage.on) return $('.inside [data-f]:not([data-tab])') || $('.inside [data-f]'); const p = $('#player'); return p.classList.contains('empty-now') ? $('[data-src]', p) : $('[data-do=toggle]', p); } });
+  let gone = null;
   async function hide(keep = false) {
     if (!open) return; open = false; AL.paused = true; stage.wake(false); clearInterval(timer);
     document.body.classList.remove('shown'); AL.sound('back');
     await new Promise(r => setTimeout(r, AL.reduce ? 0 : 240));
-    if (!open) AL.invoke('overlay_close', { keepFocus: keep });
+    if (!open) gone = AL.invoke('overlay_close', { keepFocus: keep });
   }
   async function enter(covered) {
-    open = true; AL.paused = false; stage.wake(true); delete $('#ram').dataset.done; AL.showMark();
+    open = true; gone = null; AL.paused = false; stage.wake(true); delete $('#ram').dataset.done; AL.showMark();
     const w = $('#warn'); w.hidden = !covered; w.textContent = covered ? T('Oyun tam ekranı tamamen kaplıyor, overlay açılınca simge durumuna inmiş olabilir. Oyunun görüntü ayarından "Çerçevesiz" ya da "Borderless" seç.') : '';
     fit(); requestAnimationFrame(() => document.body.classList.add('shown')); AL.sound('tab');
     music.refresh().then(() => nav.start()); mixer.refresh(); pulse(); clearInterval(timer); timer = setInterval(pulse, 5000);
     await AL.askBorderless(); if (open) nav.start();
   }
-  AL.on('enter', enter); AL.on('leave', () => hide());
+  AL.on('enter', enter); // Asked for again while it is still closing: it comes back.
+  AL.on('leave', async () => { if (open) return hide(); if (!gone) return enter(false); await gone; AL.invoke('overlay_open'); });
   AL.on('prefs', p => { const same = JSON.stringify(p.pins) === JSON.stringify(prefs.pins); prefs = p; $('#hud').setAttribute('aria-checked', String(p.hud)); if (!same) pins(); });
   addEventListener('look', () => AL.showMark());
   $('#shade').addEventListener('click', () => hide());

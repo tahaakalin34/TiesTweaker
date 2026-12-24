@@ -8,7 +8,7 @@
   const el = document.createElement('aside'); el.className = 'drawer'; el.id = 'side'; el.inert = true; el.setAttribute('aria-label', T('Oynatıcı'));
   el.innerHTML = `<div class="grip" role="separator" aria-orientation="vertical" aria-label="${T`Oynatıcının genişliği`}" tabindex="0"></div>
     <div class="side-top"><h2>${T`Oynatıcı`}</h2><button type="button" class="ic" id="sideX" aria-label="${T`Oynatıcıyı kapat`}">${svg('x')}</button></div>
-    <div class="side-in"><div class="stage-v" id="stageV"><div class="cover-v" aria-hidden="true"></div><div class="tube" id="tube"><span></span></div></div>
+    <i class="glow" aria-hidden="true"></i><div class="side-in"><div class="stage-v" id="stageV"><div class="cover-v" aria-hidden="true"></div><div class="tube" id="tube"><span></span></div></div>
     <div class="side-do" id="sideDo"></div><div class="music" id="sideMusic"></div></div>`;
   $('.framed').append(el);
   const tube = $('#tube'), cover = $('.cover-v', el), stage = $('#stageV'), acts = $('#sideDo');
@@ -98,6 +98,6 @@
       if (on && here() && !dock.filled && VIDEO.includes(dock.site) && mine() && p.playing) AL.invoke('dock_do', { action: 'watch' }).catch(() => {});
     }
   });
-  spotIn = AL.spotIn($('.side-in'), [stage, acts, $('#sideMusic')], { login: () => AL.invoke('dock_open', { url: 'https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F', own: true }).catch(say) });
+  spotIn = AL.spotIn($('.side-in'), [stage, acts, $('#sideMusic')], { glow: $('.drawer>.glow'), login: () => AL.invoke('dock_open', { url: 'https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F', own: true }).catch(say) });
   AL.sidePlayer = { get on() { return on; }, get dock() { return dock; }, get song() { return song; } };
 })();

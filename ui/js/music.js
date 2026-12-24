@@ -24,12 +24,22 @@
   AL.icons = root => $$('[data-icon]', root).forEach(async b => { const src = await AL.icon(b.dataset.icon); if (src) { const i = new Image(); i.alt = ''; i.src = src; b.replaceChildren(i); } });
 
   const G = { prev: 'M6 5v14M19 5.500v13L9 12z', next: 'M18 5v14M5 5.500v13L15 12z', play: 'M7 4.500v15L19.500 12z', pause: 'M7 5h3.500v14H7zM13.500 5H17v14h-3.500z', shuffle: 'M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18.500 4.500L21 7l-2.500 2.500M18.500 14.500L21 17l-2.500 2.500' };
-  const glyph = n => `<svg viewBox="0 0 24 24" aria-hidden="true"${n === 'shuffle' ? ' class="thin-ic"' : ''}><path d="${G[n]}"/></svg>`;
+  Object.assign(G, { repeat: 'M4 11.500V9a3 3 0 0 1 3-3h12.500M16.500 3l3 3-3 3M20 12.500V15a3 3 0 0 1-3 3H4.500M7.500 21l-3-3 3-3', loud: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11', mute: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5' });
+  const glyph = n => `<svg viewBox="0 0 24 24" aria-hidden="true"${/shuffle|repeat|loud|mute/.test(n) ? ' class="thin-ic"' : ''}><path d="${G[n]}"/></svg>`;
   AL.PIP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3z"/><path class="k" d="M12 11.500h6.500V16H12z"/></svg>';
   /** Puts what plays into the small window: a tab of ours moves there, another browser's page is opened there and paused where it was. */
   AL.pip = p => p.id.startsWith('tab:') ? AL.invoke('pop_open', { url: null, label: p.id.slice(4) }) : AL.invoke('media_pull', { id: p.id, pop: true });
   const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+  /** The colours of the cover, melted into the background around the player. The next cover fades in over the last one. */
+  AL.glow = (box, src) => {
+    clearTimeout(box.gone); const old = [...box.children], drop = l => setTimeout(() => l.forEach(x => x.remove()), 1300);
+    // Between two songs there is no cover for a moment: that is not worth going dark.
+    if (!src) { box.gone = setTimeout(() => { old.forEach(x => x.classList.remove('on')); drop(old); }, 3000); return; }
+    if (old.length && old[old.length - 1].dataset.src === src) return;
+    const i = new Image(); i.alt = ''; i.dataset.src = src;
+    i.decode ? (i.src = src, i.decode().catch(() => {}).then(() => { box.append(i); i.offsetWidth; i.classList.add('on'); drop(old); })) : 0;
+  };
   /** Text that runs back and forth when it does not fit. */
   AL.run = (box, text) => {
     if (box.dataset.run === text && box.dataset.w === String(box.clientWidth)) return;
@@ -42,8 +52,8 @@
   AL.music = (el, opts = {}) => {
     let list = [], song = '', drag = false, timer, stop = false;
     el.innerHTML = `<div class="now"><span class="art" aria-hidden="true"></span><div class="what"><b></b><span></span><small></small></div>
-      <div class="ctl"><button type="button" class="ic" data-do="prev" data-f aria-label="${T`Önceki şarkı`}">${glyph('prev')}</button><button type="button" class="ic ic--main" data-do="toggle" data-f aria-label="${T`Çal`}"></button><button type="button" class="ic" data-do="next" data-f aria-label="${T`Sonraki şarkı`}">${glyph('next')}</button><button type="button" class="ic" data-do="shuffle" data-f aria-label="${T`Karışık çal`}">${glyph('shuffle')}</button></div>
-      <div class="seek"><span></span><input type="range" min="0" max="1000" value="0" data-f aria-label="${T`Şarkının neresi`}"><span></span></div></div>
+      <div class="ctl"><button type="button" class="ic" data-do="shuffle" data-f hidden aria-label="${T`Karışık çal`}">${glyph('shuffle')}</button><button type="button" class="ic" data-do="prev" data-f aria-label="${T`Önceki şarkı`}">${glyph('prev')}</button><button type="button" class="ic ic--main" data-do="toggle" data-f aria-label="${T`Çal`}"></button><button type="button" class="ic" data-do="next" data-f aria-label="${T`Sonraki şarkı`}">${glyph('next')}</button><button type="button" class="ic" data-do="repeat" data-f>${glyph('repeat')}</button></div>
+      <div class="seek"><span></span><input type="range" min="0" max="1000" value="0" data-f aria-label="${T`Şarkının neresi`}"><span></span></div>${opts.only ? `<div class="loud" hidden><button type="button" class="ic" data-do="mute" data-f></button><input type="range" min="0" max="100" step="1" data-f data-loud aria-label="${T`${opts.only} ses düzeyi`}"></div>` : ''}</div>
       <div class="players" role="group" aria-label="${T`Çalan yerler`}"></div><p class="msg" role="status"></p><div class="popbox" hidden></div>${opts.sources === false ? '' : `<div class="from">${GROUPS.map(([g, t]) => `${t ? `<h3>${t}</h3>` : ''}<div class="srcs srcs--${g}" data-group="${g}"></div>`).join('')}<form class="stream"><input type="text" data-f placeholder="${T`Yayıncı adı ya da link`}" aria-label="${T`Yayıncı adı ya da link`}" spellcheck="false" autocomplete="off"><button type="submit" class="btn btn--sm" data-f data-on="Kick">${AL.logo('Kick')}<span class="sr">${opts.inside ? T('Kick\'te aç') : T('Kick\'te küçük pencerede aç')}</span></button><button type="submit" class="btn btn--sm" data-f data-on="Twitch">${AL.logo('Twitch')}<span class="sr">${opts.inside ? T('Twitch\'te aç') : T('Twitch\'te küçük pencerede aç')}</span></button></form><p class="hint">${opts.inside ? T('Burada açılır, istersen oyunun üstüne küçük pencere olarak alırsın.') : T('Oyunun üstünde duran küçük pencerede açılır.')}</p></div>`}`;
     const q = s => $(s, el), say = (e, bad = true) => { const m = q('.msg'); m.textContent = e ? String(e) : ''; m.classList.toggle('msg--bad', bad); };
     const cur = () => list.find(p => p.chosen) || list[0], who = p => p.site || LANG.of(p.app);
@@ -79,6 +89,8 @@
       const t = q('[data-do=toggle]'), kind = p.playing ? 'pause' : 'play'; if (t.dataset.kind !== kind) { t.innerHTML = glyph(kind); t.dataset.kind = kind; t.setAttribute('aria-label', p.playing ? T('Duraklat') : T('Çal')); }
       q('[data-do=prev]').disabled = !p.canPrev; q('[data-do=next]').disabled = !p.canNext;
       const sh = q('[data-do=shuffle]'); sh.hidden = p.shuffle == null; sh.setAttribute('aria-pressed', String(!!p.shuffle));
+      const rp = q('[data-do=repeat]'), mode = p.repeat || 0; rp.hidden = p.repeat == null; rp.dataset.mode = mode; rp.setAttribute('aria-pressed', String(mode > 0)); rp.setAttribute('aria-label', [T('Tekrar kapalı'), T('Liste tekrarlanıyor'), T('Şarkı tekrarlanıyor')][mode]);
+      loud(p);
       const seek = q('.seek'), r = q('.seek input'); seek.hidden = !(p.length > 1); r.disabled = !p.canSeek;
       if (p.length > 1 && !drag) { r.value = 1000 * p.position / p.length; r.style.setProperty('--p', `${100 * p.position / p.length}%`); seek.firstElementChild.textContent = clock(p.position); seek.lastElementChild.textContent = clock(p.length); }
       if (opts.onSong) opts.onSong(p);
@@ -89,10 +101,20 @@
         for (const wait of [0, 1200, 2500]) { await new Promise(r => setTimeout(r, wait)); if (song !== key) return; const src = await AL.invoke('media_art', { id: p.id }).catch(() => null); if (src && song === key) { if (opts.onArt) opts.onArt(src); const i = new Image(); i.alt = ''; i.src = src; box.replaceChildren(i); return; } }
       }
     }
+    /** Spotify's own volume, in its card. While a hand is on it, what comes back is older than what is shown. */
+    let touched = 0, sent;
+    function loud(p) {
+      const box = q('.loud'); if (!box) return; box.hidden = p.volume == null || p.last; if (box.hidden || Date.now() - touched < 2500) return;
+      const v = Math.round(p.muted ? 0 : p.volume * 100), r = $('input', box); r.value = v; face(v);
+    }
+    function face(v) { const b = q('[data-do=mute]'), k = v > 0 ? 'loud' : 'mute'; q('[data-loud]').style.setProperty('--p', v + '%'); if (b.dataset.kind !== k) { b.dataset.kind = k; b.innerHTML = glyph(k); b.setAttribute('aria-label', v > 0 ? T('Sesi kapat') : T('Sesi aç')); } }
+    if (q('.loud')) q('[data-loud]').addEventListener('input', e => { const v = +e.target.value, p = cur(); touched = Date.now(); face(v); clearTimeout(sent); if (p) sent = setTimeout(() => AL.invoke('media_do', { id: p.id, action: 'volume', value: v / 100 }).then(() => say(), say), 120); });
     const act = async (action, value = null) => { const p = cur(); if (!p) return; say(p.last ? T`${p.site} açılıyor…` : '', false); const main = q('[data-do=toggle]'); if (p.last) main.setAttribute('aria-busy', 'true'); try { await AL.invoke('media_do', { id: p.id, action, value }); if (p.last) say(); } catch (e) { say(e); } main.removeAttribute('aria-busy'); setTimeout(read, 250); };
     el.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b || b.disabled) return;
-      if (b.dataset.do) act(b.dataset.do, b.dataset.do === 'shuffle' ? +(b.getAttribute('aria-pressed') !== 'true') : null);
+      if (b.dataset.do === 'mute') { const p = cur(); if (!p) return; touched = 0; act('mute', +(b.dataset.kind === 'loud')); }
+      else if (b.dataset.do === 'repeat') act('repeat', (+b.dataset.mode + 1) % 3);
+      else if (b.dataset.do) act(b.dataset.do, b.dataset.do === 'shuffle' ? +(b.getAttribute('aria-pressed') !== 'true') : null);
       if ('player' in b.dataset) { await AL.invoke('media_choose', { id: b.closest('.pl').dataset.id }); read(); }
       if ('ptoggle' in b.dataset) { say(); try { await AL.invoke('media_do', { id: b.closest('.pl').dataset.id, action: 'toggle', value: null }); } catch (x) { say(x); } setTimeout(read, 250); }
       if (b.dataset.src || b.dataset.alt) { say(); b.setAttribute('aria-busy', 'true'); try { await open(shown.find(s => s.name === (b.dataset.src || b.dataset.alt)), !!b.dataset.alt); } catch (x) { say(x); } b.removeAttribute('aria-busy'); }

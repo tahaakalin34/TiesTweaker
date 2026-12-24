@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.0
+- **Switches show what Windows really does:** GPU scheduling (HAGS), variable refresh rate and the windowed games optimisation were shown as off when Windows had turned them on by itself. The app now asks Windows instead of only looking for a stored value. The same goes for the check-up, memory integrity and the per-game switch.
+- **Spotify library fixed:** playlists did not show up for some accounts, and the app then said nobody was signed in.
+- **Shuffle, repeat and volume** in the Spotify card. The volume is Spotify's own, so the rest of the browser keeps its sound.
+- **The cover melts into the panel:** its colours spread softly behind the player, without a frame.
+- Fixed: opening the overlay again while it was still closing did nothing.
+
+**Türkçe:** Düğmeler artık Windows'un gerçek durumunu gösteriyor: HAGS, değişken yenileme hızı ve pencereli oyun optimizasyonu Windows kendisi açtıysa da açık görünür. Spotify kitaplığı düzeldi, karışık çalma, tekrar ve ses eklendi. Kapağın renkleri panele çerçevesiz yayılıyor.
+
 ## 0.12.0
 - **Spotify inside the panel:** the song that plays with its cover, your playlists, their songs and search, in the overlay's own panel and in every theme. Start a song without leaving the game. The browser you picked runs Spotify's page unseen, with the account signed in there; no Edge window or tab shows up. Also at the side of the main window and in console mode.
 - **Everything opens in the left panel:** YouTube, Kick, Twitch, Discord and other pages no longer open in a frame next to it. The browser's title bar is now under the panel.

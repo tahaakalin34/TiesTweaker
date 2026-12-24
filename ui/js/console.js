@@ -134,7 +134,7 @@
     const g = games[at]; name === 'games' && g ? backdrop('g' + g.id, pic(g.id, true)) : name === 'music' ? backdrop('m' + art.length + art.slice(-40), art) : backdrop('', null);
     document.body.dataset.page = name; hints(); if (!quiet) nav.start();
   }
-  const first = () => spot.on ? $('.sp-box .sp [data-f]') : tab === 'games' ? $(`[data-game="${at}"]`) : tab === 'music' ? ($('#player').classList.contains('empty-now') ? $('#player [data-src]') : $('#player [data-do=toggle]')) : $('[data-f]', $('#s-' + tab));
+  const first = () => spot.on ? $$('.sp-box .sp :is([data-do=toggle],.sp-find input,[data-f])').find(e => e.offsetWidth) : tab === 'games' ? $(`[data-game="${at}"]`) : tab === 'music' ? ($('#player').classList.contains('empty-now') ? $('#player [data-src]') : $('#player [data-do=toggle]')) : $('[data-f]', $('#s-' + tab));
   // While a game is in front nobody looks at this screen, so it reads nothing.
   const rest = () => { AL.paused = !!playing && !document.hasFocus(); };
   addEventListener('focus', rest); addEventListener('blur', rest);

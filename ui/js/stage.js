@@ -15,7 +15,7 @@
       <p class="ihint" hidden></p><div class="ispot" hidden></div><div class="ihole"><span role="status"></span></div>`;
     document.body.append(el);
     const hole = $('.ihole', el), acts = $('.iacts', el), input = $('input', el), hint = $('.ihint', el), spotBox = $('.ispot', el);
-    const spot = AL.spot(spotBox, { away: () => o.hide(), login: () => { native(false); AL.invoke('dock_open', { url: 'https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F', over: true, own: true }).catch(o.say); } });
+    const spot = AL.spot(spotBox, { glow: $('.panel>.glow'), away: () => o.hide(), login: () => { native(false); AL.invoke('dock_open', { url: 'https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F', over: true, own: true }).catch(o.say); } });
     /** Our own Spotify view instead of a page. */
     function native(yes) { if (yes === !spotBox.hidden) return; spotBox.hidden = !yes; hole.hidden = yes; if (yes) spot.open(); else spot.close(); }
     let on = false, awake = false, moving = false, tab = '', dock = { label: '' }, sent = '', drawn = '', accounts = null;

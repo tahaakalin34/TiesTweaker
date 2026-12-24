@@ -254,11 +254,11 @@ fn windows() -> Windows {
     let on_off = |v: Option<u32>, on, off| v.and_then(|v| if v == on { Some(true) } else if v == off { Some(false) } else { None });
     Windows {
         game_mode: dword(hkcu(r"Software\Microsoft\GameBar"), "AutoGameModeEnabled") != Some(0), // missing = Windows default = on
-        hags: on_off(dword(hklm(r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers"), "HwSchMode"), 2, 1),
-        vrr: global.as_ref().and_then(|g| g.split(';').find_map(|p| p.strip_prefix("VRROptimizeEnable=").map(|v| v == "1"))),
-        windowed_optimizations: global.and_then(|g| g.split(';').find_map(|p| p.strip_prefix("SwapEffectUpgradeEnable=").map(|v| v == "1"))),
+        hags: on_off(dword(hklm(r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers"), "HwSchMode"), 2, 1).or_else(crate::live::hags),
+        vrr: global.as_ref().and_then(|g| g.split(';').find_map(|p| p.strip_prefix("VRROptimizeEnable=").map(|v| v == "1"))).or(Some(crate::live::vrr())),
+        windowed_optimizations: global.and_then(|g| g.split(';').find_map(|p| p.strip_prefix("SwapEffectUpgradeEnable=").map(|v| v == "1"))).or_else(|| Some(crate::live::windowed())),
         background_recording: dword(hkcu(r"Software\Microsoft\Windows\CurrentVersion\GameDVR"), "HistoricalCaptureEnabled") == Some(1),
-        memory_integrity: on_off(dword(hklm(r"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity"), "Enabled"), 1, 0),
+        memory_integrity: on_off(dword(hklm(r"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity"), "Enabled"), 1, 0).or_else(crate::live::memory_integrity),
         gpu_preference_count: dx.map_or(0, |k| k.enum_values().flatten().filter(|(n, v)| n != "DirectXUserGlobalSettings" && v.to_string().contains("GpuPreference=2")).count()),
     }
 }

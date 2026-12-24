@@ -14,17 +14,17 @@
   /** Which way Spotify can come into the panel: 'here' (its lists), 'page' (signed in in our own browser) or 'ask'. */
   AL.spotWay = a => { const s = a && a.services.find(s => s.name === 'Spotify'); return !s ? 'ask' : s.via ? 'here' : s.signed ? 'page' : 'ask'; };
 
-  /** o: login() -> signing in in our own browser, linked() -> after a browser was picked */
+  /** o: glow = where the colours of the cover go, login() -> signing in in our own browser, linked() -> after a browser was picked */
   AL.spot = (el, o = {}) => {
     el.classList.add('sp');
-    el.innerHTML = `<div class="sp-now"><i class="sp-back" aria-hidden="true"></i><div class="music"></div></div>
+    el.innerHTML = `<i class="sp-back glow" aria-hidden="true"></i><div class="sp-now"><div class="music"></div></div>
       <form class="sp-find">${svg('find')}<input type="text" data-f spellcheck="false" autocomplete="off" placeholder="${T`Şarkı, sanatçı ya da liste ara`}" aria-label="${T`Spotify'da ara`}"><button type="button" class="ic" data-f data-clear aria-label="${T`Aramayı temizle`}" hidden>${svg('x')}</button></form>
       <div class="sp-top"><button type="button" class="ic" data-f data-home aria-label="${T`Geri`}">${svg('back')}</button><h3></h3><button type="button" class="btn btn--sm" data-f data-all>${PLAY}${T`Çal`}</button></div>
       <div class="sp-list" role="list"></div><p class="sp-say" role="status"></p>`;
     const list = $('.sp-list', el), head = $('h3', el), input = $('input', $('.sp-find', el)), say = $('.sp-say', el);
     let on = false, at = { kind: 'none' }, lib = [], shown = null, turn = 0, song = null, more = false, by = '';
     const tell = (t, bad) => { say.textContent = t ? String(t) : ''; say.classList.toggle('msg--bad', !!bad); };
-    const music = AL.music($('.music', el), { sources: false, only: 'Spotify', when: () => on, onSong: p => { song = p && p.site === 'Spotify' ? p : null; mark(); }, onArt: s => { $('.sp-back', el).style.backgroundImage = s ? `url("${s}")` : ''; } });
+    const music = AL.music($('.music', el), { sources: false, only: 'Spotify', when: () => on, onSong: p => { song = p && p.site === 'Spotify' ? p : null; mark(); }, onArt: s => AL.glow(o.glow || $('.sp-back', el), s) });
 
     const face = x => x.uri === LIKED ? `<i class="spr-pic liked">${HEART}</i>` : `<i class="spr-pic${x.uri.includes(':artist:') ? ' round' : ''}" data-cover="${esc(x.uri)}">${esc([...x.title][0] || '')}</i>`;
     const item = x => `<div class="spr" role="listitem" data-key="${esc(x.uri)}"><button type="button" class="spr-go" data-f data-open="${esc(x.uri)}">${face(x)}<span><b>${esc(x.title)}</b><small>${esc(x.sub)}</small></span></button><button type="button" class="ic" data-f data-play="${esc(x.uri)}" aria-label="${T`${esc(x.title)}: çal`}">${PLAY}</button></div>`;

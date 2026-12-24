@@ -1,4 +1,5 @@
 //! Ties Tweaker core. `scan`, `rules` and `net` only read; `tweaks` is the only module that writes settings; `ram` closes programs the user picks.
+use crate::lang::tr;
 mod ffi;
 pub mod access;
 pub mod badges;
@@ -7,6 +8,7 @@ pub mod drivers;
 pub mod frames;
 pub mod games;
 pub mod hw;
+pub mod lang;
 pub mod net;
 pub mod cores;
 pub mod nvidia;
@@ -31,7 +33,7 @@ pub fn now_ms() -> u64 {
 pub fn write_json<T: serde::Serialize + ?Sized>(file: &std::path::Path, data: &T) -> Result<(), String> {
     use std::io::Write;
     let text = |e: std::io::Error| e.to_string();
-    if file.is_dir() { return Err("bu yolda bir klasör var, üstüne yazılmadı".into()); } // rename could replace it
+    if file.is_dir() { return Err(tr("bu yolda bir klasör var, üstüne yazılmadı").into()); } // rename could replace it
     if let Some(d) = file.parent() { std::fs::create_dir_all(d).map_err(text)?; }
     let tmp = file.with_extension("tmp");
     let mut f = std::fs::File::create(&tmp).map_err(text)?;

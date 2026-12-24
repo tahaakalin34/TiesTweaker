@@ -1,4 +1,5 @@
 //! Advice for this exact processor and graphics card. Pure: works from names, so every model can be tested.
+use crate::lang::{tf, tr};
 use serde::Serialize;
 
 #[derive(Serialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -28,7 +29,7 @@ fn digits(w: &str) -> Option<(u32, &str)> {
 
 pub fn cpu(name: &str) -> Cpu {
     let up = name.to_uppercase();
-    let mut c = Cpu { vendor: Vendor::Other, label: "Tanınmayan işlemci".into(), hybrid: false, split_x3d: false, x3d: false, fast_hvci: None, needs_bios: false };
+    let mut c = Cpu { vendor: Vendor::Other, label: tr("Tanınmayan işlemci").into(), hybrid: false, split_x3d: false, x3d: false, fast_hvci: None, needs_bios: false };
     if up.contains("INTEL") {
         c.vendor = Vendor::Intel;
         c.label = "Intel".into();
@@ -36,7 +37,7 @@ pub fn cpu(name: &str) -> Cpu {
         // "i7-13700K", and since 11th gen also laptop names like "i7-1165G7" or "i5-1240P"
         let Some((tier, n, suffix)) = up.split_whitespace().find_map(|w| { let (t, m) = w.split_once('-')?; let t = t.strip_prefix('I')?.parse::<u32>().ok()?; let (n, s) = digits(m)?; Some((t, n, s)) }) else { return c };
         let gen = if n >= 10000 { n / 1000 } else if (1000..2000).contains(&n) { n / 100 } else { n / 1000 };
-        c.label = format!("Intel {gen}. nesil");
+        c.label = tf("Intel {0}. nesil", &[&gen]);
         let plain = ["", "F", "T"].contains(&suffix);
         c.hybrid = gen >= 12 && !(plain && n >= 10000 && (tier == 3 || (gen == 12 && n < 12600) || n == 12600));
         c.fast_hvci = Some(gen >= 7);
@@ -68,16 +69,16 @@ pub struct Card {
 
 pub fn card(name: &str) -> Card {
     let up = name.to_uppercase();
-    let mut c = Card { vendor: Vendor::Other, label: "Tanınmayan ekran kartı".into(), laptop: up.contains("LAPTOP") || up.contains("MAX-Q") || up.contains("MOBILE"), frame_gen: false, bar: false, needs_bar: false, retired: false };
+    let mut c = Card { vendor: Vendor::Other, label: tr("Tanınmayan ekran kartı").into(), laptop: up.contains("LAPTOP") || up.contains("MAX-Q") || up.contains("MOBILE"), frame_gen: false, bar: false, needs_bar: false, retired: false };
     let after = |word: &str| up.split(word).nth(1).and_then(|r| digits(r.split_whitespace().next()?)).map(|x| x.0);
     if up.contains("NVIDIA") || up.contains("GEFORCE") {
         c.vendor = Vendor::Nvidia;
         c.label = "NVIDIA".into();
         if let Some(n) = after("RTX ").filter(|n| (2000..10000).contains(n)) {
-            c.label = format!("GeForce RTX {} serisi", n / 1000 * 10);
+            c.label = tf("GeForce RTX {0} serisi", &[&(n / 1000 * 10)]);
             (c.frame_gen, c.bar) = (n >= 4000, n >= 3000);
         } else if let Some(n) = after("GTX ") {
-            c.label = format!("GeForce GTX {} serisi", if n >= 1000 { n / 100 } else { n / 100 * 100 });
+            c.label = tf("GeForce GTX {0} serisi", &[&(if n >= 1000 { n / 100 } else { n / 100 * 100 })]);
             c.retired = n < 1600; // Maxwell and Pascal: Game Ready drivers ended in October 2025
         }
     } else if up.contains("RADEON") || up.contains("AMD") {
@@ -85,12 +86,12 @@ pub fn card(name: &str) -> Card {
         c.label = "AMD Radeon".into();
         if let Some(n) = after("RX ") {
             c.laptop |= up.split("RX ").nth(1).and_then(digits).is_some_and(|(_, s)| s.starts_with('M') || s.starts_with('S'));
-            c.label = format!("Radeon RX {} serisi", if n >= 1000 { n / 1000 * 1000 } else { n / 100 * 100 });
+            c.label = tf("Radeon RX {0} serisi", &[&(if n >= 1000 { n / 1000 * 1000 } else { n / 100 * 100 })]);
             c.bar = n >= 5000;
         }
     } else if up.contains("INTEL") {
         c.vendor = Vendor::Intel;
-        c.label = "Intel dahili grafik".into();
+        c.label = tr("Intel dahili grafik").into();
         if up.contains("ARC") && digits(&up).is_some() { (c.label, c.bar, c.needs_bar) = ("Intel Arc".into(), true, true); }
     }
     c
@@ -109,25 +110,25 @@ pub fn advice(p: &Pc) -> Vec<Tip> {
     let mut set = |tweak, want, title: &str, why: String| out.push(Tip { tweak: Some(tweak), want: Some(want), title: title.into(), why });
     let c = p.cpu;
 
-    set("game_mode", true, "Oyun Modu açık olsun", if c.split_x3d { format!("{} işlemcinde oyunu ek önbellekli çekirdeklere Oyun Modu yönlendirir. Kapalıysa ciddi FPS kaybedersin.", c.label) }
-        else if c.hybrid { "İşlemcinde hızlı ve yavaş çekirdekler var. Oyun Modu, arka plan işlerini oyunun önünden çeker.".into() } else { "Arka plan işleri oyunun önüne geçmez.".into() });
-    if c.split_x3d { set("power_plan", false, "Dengeli güç planında kal", "Bu modelde Windows, oyunda kullanılmayan çekirdekleri uyutarak çalışır. Yüksek performans planı buna engel olur.".into()); }
-    else if p.laptop { set("power_plan", false, "Dengeli güç planında kal", "Laptopta işlemci ve ekran kartı aynı soğutmayı paylaşır. Sürekli yüksek hız ısıtır ve oyunda hız düşürtür. İstersen yalnızca bir oyunun profiline koy.".into()); }
-    if let Some(g) = p.card.filter(|g| g.frame_gen) { set("hags", true, "HAGS açık olsun", format!("{} kartların kare üretimi (Frame Generation) HAGS olmadan çalışmaz.", g.label)); }
-    set("bg_recording", true, "Game Bar arka plan kaydı kapalı olsun", "Son anları saklamak için oyun boyunca ekran kartının kodlayıcısını kullanır.".into());
-    set("windowed", true, "Pencereli oyun optimizasyonu açık olsun", "Çerçevesiz oynadığın DirectX 10 ve 11 oyunlarında gecikmeyi azaltır.".into());
-    if c.fast_hvci == Some(true) { set("memory_integrity", false, "Bellek bütünlüğü açık kalsın", "İşlemcin bu korumayı donanımla hızlandırıyor. Kapatmanın getirisi küçük, riski büyük.".into()); }
+    set("game_mode", true, tr("Oyun Modu açık olsun"), if c.split_x3d { tf("{0} işlemcinde oyunu ek önbellekli çekirdeklere Oyun Modu yönlendirir. Kapalıysa ciddi FPS kaybedersin.", &[&c.label]) }
+        else if c.hybrid { tr("İşlemcinde hızlı ve yavaş çekirdekler var. Oyun Modu, arka plan işlerini oyunun önünden çeker.").into() } else { tr("Arka plan işleri oyunun önüne geçmez.").into() });
+    if c.split_x3d { set("power_plan", false, tr("Dengeli güç planında kal"), tr("Bu modelde Windows, oyunda kullanılmayan çekirdekleri uyutarak çalışır. Yüksek performans planı buna engel olur.").into()); }
+    else if p.laptop { set("power_plan", false, tr("Dengeli güç planında kal"), tr("Laptopta işlemci ve ekran kartı aynı soğutmayı paylaşır. Sürekli yüksek hız ısıtır ve oyunda hız düşürtür. İstersen yalnızca bir oyunun profiline koy.").into()); }
+    if let Some(g) = p.card.filter(|g| g.frame_gen) { set("hags", true, tr("HAGS açık olsun"), tf("{0} kartların kare üretimi (Frame Generation) HAGS olmadan çalışmaz.", &[&g.label])); }
+    set("bg_recording", true, tr("Game Bar arka plan kaydı kapalı olsun"), tr("Son anları saklamak için oyun boyunca ekran kartının kodlayıcısını kullanır.").into());
+    set("windowed", true, tr("Pencereli oyun optimizasyonu açık olsun"), tr("Çerçevesiz oynadığın DirectX 10 ve 11 oyunlarında gecikmeyi azaltır.").into());
+    if c.fast_hvci == Some(true) { set("memory_integrity", false, tr("Bellek bütünlüğü açık kalsın"), tr("İşlemcin bu korumayı donanımla hızlandırıyor. Kapatmanın getirisi küçük, riski büyük.").into()); }
 
     let mut note = |title: &str, why: String| out.push(Tip { tweak: None, want: None, title: title.into(), why });
-    if c.fast_hvci == Some(false) { note("Bellek bütünlüğü bu işlemcide pahalı", "Bu nesilde koruma yazılımla yapılır ve FPS'e etkisi daha büyüktür. Kapatmadan önce Kanıt Makinesi ile ölç, güvenlik bedelini oku.".into()); }
-    if c.needs_bios { note("BIOS'unu güncelle", "13. ve 14. nesil masaüstü Intel işlemciler eski BIOS'ta fazla voltaj alıp kalıcı olarak bozulabiliyor. Düzeltme anakart üreticisinin güncel BIOS'unda.".into()); }
-    if c.split_x3d { note("AMD yonga seti sürücüsünü kur, Game Bar'ı kaldırma", "İşlemcinin iki yarısından yalnızca birinde ek önbellek var. Doğru yarıyı seçen parça bu ikisiyle gelir.".into()); }
+    if c.fast_hvci == Some(false) { note(tr("Bellek bütünlüğü bu işlemcide pahalı"), tr("Bu nesilde koruma yazılımla yapılır ve FPS'e etkisi daha büyüktür. Kapatmadan önce Kanıt Makinesi ile ölç, güvenlik bedelini oku.").into()); }
+    if c.needs_bios { note(tr("BIOS'unu güncelle"), tr("13. ve 14. nesil masaüstü Intel işlemciler eski BIOS'ta fazla voltaj alıp kalıcı olarak bozulabiliyor. Düzeltme anakart üreticisinin güncel BIOS'unda.").into()); }
+    if c.split_x3d { note(tr("AMD yonga seti sürücüsünü kur, Game Bar'ı kaldırma"), tr("İşlemcinin iki yarısından yalnızca birinde ek önbellek var. Doğru yarıyı seçen parça bu ikisiyle gelir.").into()); }
     if let Some(g) = p.card {
-        if g.bar && p.bar != Some(true) { note(if p.bar == Some(false) { "Resizable BAR kapalı" } else { "Resizable BAR açık mı, bak" }, format!("{} BIOS'ta Resizable BAR (ya da Smart Access Memory) açıkken {}.", g.label, if g.needs_bar { "tasarlandığı hızda çalışır, kapalıyken çok yavaşlar" } else { "bazı oyunlarda birkaç FPS kazanır" })); }
-        if g.retired { note("Bu kart için oyun sürücüsü dönemi bitti", format!("{} artık en fazla güvenlik güncellemesi alıyor. Yeni sürücüden FPS bekleme, yine de güvenlik için kur.", g.label)); }
-        if p.laptop && g.vendor == Vendor::Nvidia && p.direct != Some(true) { note("MUX anahtarın varsa kullan", "Laptopunun kendi programında \"yalnızca NVIDIA GPU\" gibi bir seçenek varsa, oyunda görüntü dahili karttan dolaşmaz. FPS artar, pil daha çabuk biter.".into()); }
+        if g.bar && p.bar != Some(true) { note(if p.bar == Some(false) { tr("Resizable BAR kapalı") } else { tr("Resizable BAR açık mı, bak") }, tf("{0} BIOS'ta Resizable BAR (ya da Smart Access Memory) açıkken {1}.", &[&g.label, &(if g.needs_bar { tr("tasarlandığı hızda çalışır, kapalıyken çok yavaşlar") } else { tr("bazı oyunlarda birkaç FPS kazanır") })])); }
+        if g.retired { note(tr("Bu kart için oyun sürücüsü dönemi bitti"), tf("{0} artık en fazla güvenlik güncellemesi alıyor. Yeni sürücüden FPS bekleme, yine de güvenlik için kur.", &[&g.label])); }
+        if p.laptop && g.vendor == Vendor::Nvidia && p.direct != Some(true) { note(tr("MUX anahtarın varsa kullan"), tr("Laptopunun kendi programında \"yalnızca NVIDIA GPU\" gibi bir seçenek varsa, oyunda görüntü dahili karttan dolaşmaz. FPS artar, pil daha çabuk biter.").into()); }
     }
-    if let Some(v) = p.vram_gb.filter(|v| *v > 0.0 && *v <= 8.5) { note("Doku kalitesini en üstte tutma", format!("{} GB ekran belleği yeni oyunlarda dolabiliyor. Dolunca ortalama FPS iyi görünse de oyun takılır. Dokuyu bir kademe düşür.", v.round())); }
+    if let Some(v) = p.vram_gb.filter(|v| *v > 0.0 && *v <= 8.5) { note(tr("Doku kalitesini en üstte tutma"), tf("{0} GB ekran belleği yeni oyunlarda dolabiliyor. Dolunca ortalama FPS iyi görünse de oyun takılır. Dokuyu bir kademe düşür.", &[&(v.round())])); }
     out
 }
 

@@ -1,5 +1,5 @@
 //! Hands out badges: counts, saves, and tells the windows when one was won.
-use crate::{base, lock, runs, sessions, trials};
+use crate::{base, lock, all_runs, sessions, trials};
 use std::{path::PathBuf, sync::Mutex};
 use tauri::{AppHandle, Emitter};
 use ties_core::{badges::{Book, Shown, Won}, now_ms};
@@ -10,7 +10,7 @@ fn file() -> PathBuf { base().join("badges.json") }
 fn first() -> Book {
     let mut b = Book::default();
     for s in sessions::all() { b.add("hours", s.seconds as u64); b.game(&s.game); cool(&mut b, &s); }
-    b.add("proof", runs().map_or(0, |r| r.len() as u64));
+    b.add("proof", all_runs().map_or(0, |r| r.len() as u64));
     b.at_least("trial", trials::finished());
     b.settle(now_ms());
     let _ = b.save(&file());

@@ -85,7 +85,7 @@
   AL.askBorderless = async () => {
     const p = await AL.invoke('get_prefs'); if (p.borderless !== 'ask') return;
     const d = document.createElement('dialog'); d.className = 'ask';
-    d.innerHTML = `<h2>Oyunlar çerçevesiz tam ekrana geçsin mi?</h2><p>Overlay, tam ekranı tamamen kaplayan oyunların üstünde görünemez. Evet dersen oyunların penceresini açıldıklarında çerçevesiz tam ekrana çeviririz.</p><p>Hile korumalı oyunlara hiç dokunmayız, onlarda bunu oyunun kendi görüntü ayarından seç. Kararını Ayarlar'dan değiştirebilirsin.</p><form method="dialog" class="bar"><button class="btn" value="off">Hayır, dokunma</button><button class="btn btn--primary" value="all">Evet, hepsini geçir</button></form>`;
+    d.innerHTML = `<h2>${T`Oyunlar çerçevesiz tam ekrana geçsin mi?`}</h2><p>${T`Overlay, tam ekranı tamamen kaplayan oyunların üstünde görünemez. Evet dersen oyunların penceresini açıldıklarında çerçevesiz tam ekrana çeviririz.`}</p><p>${T`Hile korumalı oyunlara hiç dokunmayız, onlarda bunu oyunun kendi görüntü ayarından seç. Kararını Ayarlar'dan değiştirebilirsin.`}</p><form method="dialog" class="bar"><button class="btn" value="off">${T`Hayır, dokunma`}</button><button class="btn btn--primary" value="all">${T`Evet, hepsini geçir`}</button></form>`;
     document.body.append(d); d.showModal(); $('.btn--primary', d).focus();
     await new Promise(r => d.addEventListener('close', r)); d.remove();
     if (d.returnValue) await AL.setPrefs({ borderless: d.returnValue }); // Esc: ask again next time

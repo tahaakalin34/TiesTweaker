@@ -1,4 +1,5 @@
 //! Açılış Programları: everything that starts with Windows, switched the way Task Manager does it. The entry itself is never deleted, so it can always come back.
+use crate::lang::tr;
 use crate::{ffi, games, procs, sys::{Hive, Real}};
 use serde::Serialize;
 use std::{collections::HashMap, path::Path};
@@ -51,11 +52,11 @@ pub fn from_hex(s: &str) -> Option<String> { if s.len() % 2 != 0 || !s.is_ascii(
 
 /// Whether it starts with Windows. Err when there is no such entry.
 pub fn read(sys: &Real, id: &str) -> Result<bool, String> {
-    let (kind, who, name) = split(id).ok_or("Geçersiz kayıt")?;
-    let gone = || "Bu program artık açılış listesinde değil".to_string();
+    let (kind, who, name) = split(id).ok_or(tr("Geçersiz kayıt"))?;
+    let gone = || tr("Bu program artık açılış listesinde değil").to_string();
     if kind == "app" {
         let (fam, task) = name.split_once('|').ok_or_else(gone)?;
-        return match sys.get::<u32>(Hive::User, &format!(r"{APPS}\SystemAppData\{fam}\{task}"), "State")? { Some(3 | 4) => Err("Bunu kuruluşunun kuralı yönetiyor".into()), Some(2) => Ok(true), _ => Ok(false) };
+        return match sys.get::<u32>(Hive::User, &format!(r"{APPS}\SystemAppData\{fam}\{task}"), "State")? { Some(3 | 4) => Err(tr("Bunu kuruluşunun kuralı yönetiyor").into()), Some(2) => Ok(true), _ => Ok(false) };
     }
     let there = if kind == "dir" { Path::new(&folder(who)).join(name).is_file() && !name.contains(['\\', '/']) } else { sys.has(hive(who), if who == "w" { RUN32 } else { RUN }, name) };
     if !there { return Err(gone()); }
@@ -64,7 +65,7 @@ pub fn read(sys: &Real, id: &str) -> Result<bool, String> {
 }
 pub fn write(sys: &Real, id: &str, on: bool) -> Result<(), String> {
     read(sys, id)?;
-    let (kind, who, name) = split(id).ok_or("Geçersiz kayıt")?;
+    let (kind, who, name) = split(id).ok_or(tr("Geçersiz kayıt"))?;
     if kind == "app" {
         let (fam, task) = name.split_once('|').unwrap_or_default();
         let at = format!(r"{APPS}\SystemAppData\{fam}\{task}");
@@ -92,18 +93,18 @@ fn exe_of(command: &str) -> String {
 fn known(name: &str, exe: &str) -> (&'static str, bool) {
     let l = format!("{} {}", name, exe.rsplit('\\').next().unwrap_or_default()).to_lowercase();
     let has = |w: &[&str]| w.iter().any(|w| l.contains(w));
-    if has(&["vanguard", "vgtray"]) { ("Kapatırsan Valorant'ı açmak için bilgisayarı yeniden başlatman gerekir.", true) }
-    else if has(&["securityhealth"]) { ("Windows Güvenliği simgesi. Koruma çalışmaya devam eder ama uyarılarını görmeyebilirsin.", true) }
-    else if has(&["faceit"]) { ("FACEIT anti-cheat. Kapalıyken FACEIT maçlarına giremezsin.", true) }
-    else if has(&["lghub", "synapse", "steelseries", "icue", "armoury", "hyperx"]) { ("Fare, klavye ve ışık profillerin sen programı açana kadar gelmeyebilir.", false) }
-    else if has(&["rtkaud", "nahimic", "dolby", "waves"]) { ("Ses kartının yardımcı programı. Ses çalışır, efektleri kapanabilir.", false) }
-    else if has(&["onedrive", "dropbox", "googledrive"]) { ("Dosyaların sen programı açana kadar eşitlenmez.", false) }
-    else if has(&["warp", "vpn"]) { ("VPN kendiliğinden bağlanmaz.", false) }
-    else if has(&["afterburner", "rtss"]) { ("Ekran kartı ayarların ve FPS sayacın kendiliğinden yüklenmez.", false) }
-    else if has(&["steam", "epicgames", "riotclient", "battle.net", "eadesktop", "ubisoft"]) { ("Oyunu başlatınca zaten kendisi açılır.", false) }
-    else if has(&["discord", "whatsapp", "telegram", "teams", "slack"]) { ("Sen açana kadar bildirim ve arama gelmez.", false) }
-    else if has(&["edgeautolaunch", "chromeautolaunch", "msedge", "chrome"]) { ("Tarayıcı arka planda beklemez, ilk açılışı bir an uzun sürer.", false) }
-    else if has(&["medal", "overwolf", "outplayed"]) { ("Sen açana kadar klip kaydetmez.", false) }
+    if has(&["vanguard", "vgtray"]) { (tr("Kapatırsan Valorant'ı açmak için bilgisayarı yeniden başlatman gerekir."), true) }
+    else if has(&["securityhealth"]) { (tr("Windows Güvenliği simgesi. Koruma çalışmaya devam eder ama uyarılarını görmeyebilirsin."), true) }
+    else if has(&["faceit"]) { (tr("FACEIT anti-cheat. Kapalıyken FACEIT maçlarına giremezsin."), true) }
+    else if has(&["lghub", "synapse", "steelseries", "icue", "armoury", "hyperx"]) { (tr("Fare, klavye ve ışık profillerin sen programı açana kadar gelmeyebilir."), false) }
+    else if has(&["rtkaud", "nahimic", "dolby", "waves"]) { (tr("Ses kartının yardımcı programı. Ses çalışır, efektleri kapanabilir."), false) }
+    else if has(&["onedrive", "dropbox", "googledrive"]) { (tr("Dosyaların sen programı açana kadar eşitlenmez."), false) }
+    else if has(&["warp", "vpn"]) { (tr("VPN kendiliğinden bağlanmaz."), false) }
+    else if has(&["afterburner", "rtss"]) { (tr("Ekran kartı ayarların ve FPS sayacın kendiliğinden yüklenmez."), false) }
+    else if has(&["steam", "epicgames", "riotclient", "battle.net", "eadesktop", "ubisoft"]) { (tr("Oyunu başlatınca zaten kendisi açılır."), false) }
+    else if has(&["discord", "whatsapp", "telegram", "teams", "slack"]) { (tr("Sen açana kadar bildirim ve arama gelmez."), false) }
+    else if has(&["edgeautolaunch", "chromeautolaunch", "msedge", "chrome"]) { (tr("Tarayıcı arka planda beklemez, ilk açılışı bir an uzun sürer."), false) }
+    else if has(&["medal", "overwolf", "outplayed"]) { (tr("Sen açana kadar klip kaydetmez."), false) }
     else { ("", false) }
 }
 

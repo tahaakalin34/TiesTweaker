@@ -1,4 +1,5 @@
 //! Commands of the RAM and Lag pages.
+use ties_core::lang::tr;
 use crate::{base, elevate, lock, App};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
@@ -34,14 +35,14 @@ pub fn net_idle(handle: AppHandle, app: State<App>) -> IdleView {
 /// How fast the line is, without judging the ping meanwhile.
 #[tauri::command(async)]
 pub fn net_speed(handle: AppHandle, app: State<App>) -> Result<(net::Load, net::Load), String> {
-    let _one = app.measuring.try_lock().map_err(|_| "Zaten bir ölçüm sürüyor")?;
+    let _one = app.measuring.try_lock().map_err(|_| tr("Zaten bir ölçüm sürüyor"))?;
     Ok((net::load(false, true, &base(), &told(&handle, "down"))?, net::load(true, true, &base(), &told(&handle, "up"))?))
 }
 #[derive(Serialize)]
 pub struct LoadView { down: net::Load, up: net::Load, tips: Vec<net::Tip> }
 #[tauri::command(async)]
 pub fn net_load(handle: AppHandle, app: State<App>) -> Result<LoadView, String> {
-    let _one = app.measuring.try_lock().map_err(|_| "Zaten bir ölçüm sürüyor")?;
+    let _one = app.measuring.try_lock().map_err(|_| tr("Zaten bir ölçüm sürüyor"))?;
     let idle = lock(&app.idle).clone().unwrap_or_else(|| net::idle(&|_| {}));
     let (down, up) = (net::load(false, false, &base(), &told(&handle, "down"))?, net::load(true, false, &base(), &told(&handle, "up"))?);
     let worse = if up.ping.median > down.ping.median { &up.ping } else { &down.ping };

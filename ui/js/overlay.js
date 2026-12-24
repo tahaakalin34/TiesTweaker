@@ -1,6 +1,6 @@
 /* The panel over a game, and (as overlay.html#hud) the small corner display. Both are ordinary windows on top: nothing is put into the game. */
 (async function () {
-  const { $, $$, esc } = AL, time = () => new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  const { $, $$, esc } = AL, time = () => new Date().toLocaleTimeString(LANG.locale, { hour: '2-digit', minute: '2-digit' });
   if (location.hash === '#hud') {
     document.body.innerHTML = '<div class="corner"><div class="hud" id="hNums" hidden><span id="hSong"></span><span id="hPing"></span><span id="hRam"></span><b id="hTime"></b></div><div class="hud said" id="hSaid" hidden role="status"><p></p></div></div>';
     let gone; const said = t => { const s = $('#hSaid'); $('p', s).textContent = t; s.hidden = true; s.offsetWidth; s.hidden = false; clearTimeout(gone); gone = setTimeout(() => { s.hidden = true; }, 2400); };
@@ -10,7 +10,7 @@
       $('#hTime').textContent = time();
       const show = (await AL.invoke('get_prefs')).hud, [p, m] = await Promise.all([AL.invoke('pulse').catch(() => null), AL.invoke('media_now').catch(() => [])]), song = m.find(x => x.playing);
       $('#hNums').hidden = !(show && p && p.game);
-      if (p) { $('#hPing').textContent = p.ping == null ? 'İnternet yok' : Math.round(p.ping) + ' ms'; $('#hRam').textContent = `RAM %${p.load}`; }
+      if (p) { $('#hPing').textContent = p.ping == null ? T('İnternet yok') : Math.round(p.ping) + ' ms'; $('#hRam').textContent = T`RAM %${p.load}`; }
       $('#hSong').textContent = song ? song.title : '';
     };
     const first = await AL.invoke('hud_ready'); if (first) said(first);
@@ -19,12 +19,12 @@
 
   let prefs = await AL.invoke('get_prefs'), music, mixer, stage, song = null, timer, open = false;
   document.body.insertAdjacentHTML('afterbegin', `<div class="shade" id="shade"></div><aside class="panel" id="panel" aria-label="Overlay"><header class="phead"><span class="mark" aria-hidden="true"></span><div><b id="game"></b><small id="stats"></small></div><time id="time"></time></header>
-    <p class="warn-box" id="warn" hidden></p><div class="pbody"><div class="music" id="player"></div><h2>Ses</h2><div id="mixer"></div><div id="apps"></div><h2>Hızlı işler</h2>
-    <div class="qrow"><div>RAM<small id="ram"></small></div><button type="button" class="btn btn--sm" data-f id="empty">RAM'i boşalt</button></div>
-    <div class="qrow"><div>Köşe göstergesi<small>Oyundayken ping, RAM ve saat</small></div>${AL.sw('Köşe göstergesi', prefs.hud, 'data-f id="hud"')}</div></div>
-    <footer class="pfoot"><button type="button" class="btn btn--primary" data-f id="back">Oyuna dön</button><button type="button" class="btn" data-f id="web">Tarayıcı</button><button type="button" class="btn" data-f id="console">Konsol</button></footer></aside>`);
+    <p class="warn-box" id="warn" hidden></p><div class="pbody"><div class="music" id="player"></div><h2>${T`Ses`}</h2><div id="mixer"></div><div id="apps"></div><h2>${T`Hızlı işler`}</h2>
+    <div class="qrow"><div>RAM<small id="ram"></small></div><button type="button" class="btn btn--sm" data-f id="empty">${T`RAM'i boşalt`}</button></div>
+    <div class="qrow"><div>${T`Köşe göstergesi`}<small>${T`Oyundayken ping, RAM ve saat`}</small></div>${AL.sw(T('Köşe göstergesi'), prefs.hud, 'data-f id="hud"')}</div></div>
+    <footer class="pfoot"><button type="button" class="btn btn--primary" data-f id="back">${T`Oyuna dön`}</button><button type="button" class="btn" data-f id="web">${T`Tarayıcı`}</button><button type="button" class="btn" data-f id="console">${T`Konsol`}</button></footer></aside>`);
   const fit = () => document.documentElement.style.setProperty('--k', innerHeight / 900); addEventListener('resize', fit); fit();
-  const pins = () => { $('#apps').innerHTML = prefs.pins.length ? `<h2>Uygulamalar</h2><div class="pins">${prefs.pins.slice(0, 8).map(p => `<button type="button" class="app" data-f data-app="${esc(p.id)}"><i data-icon="${esc(p.id)}">${esc(p.name[0])}</i><span>${esc(p.name)}</span></button>`).join('')}</div>` : ''; AL.icons($('#apps')); };
+  const pins = () => { $('#apps').innerHTML = prefs.pins.length ? `<h2>${T`Uygulamalar`}</h2><div class="pins">${prefs.pins.slice(0, 8).map(p => `<button type="button" class="app" data-f data-app="${esc(p.id)}"><i data-icon="${esc(p.id)}">${esc(p.name[0])}</i><span>${esc(p.name)}</span></button>`).join('')}</div>` : ''; AL.icons($('#apps')); };
   AL.paused = true; // nothing is read while the panel is closed
   const say = (t, bad = true) => { const m = $('#player .msg'); m.textContent = String(t || ''); m.classList.toggle('msg--bad', bad); };
   /** Shows Spotify's last song in the panel until something plays there. */
@@ -32,7 +32,7 @@
   stage = AL.stage({ say, spotify, song: () => song, changed: () => {} });
   music = AL.music($('#player'), { big: true, onOpen: () => hide(true), onSong: p => { song = p; stage.song(); }, inside: async (url, name) => { await stage.open(url, name); if (name === 'Spotify') await spotify(); } }); mixer = AL.mixer($('#mixer')); pins();
 
-  const pulse = async () => { $('#time').textContent = time(); try { const p = await AL.invoke('pulse'); $('#game').textContent = p.game || 'Ties Tweaker'; $('#stats').textContent = [p.ping == null ? 'İnternet yok' : `${Math.round(p.ping)} ms`, p.battery == null ? '' : `%${p.battery} pil`].filter(Boolean).join(', '); if (!$('#empty').disabled && !$('#ram').dataset.done) $('#ram').textContent = `%${p.load} dolu, ${AL.mb(p.availableMb)} boş`; } catch (e) {} };
+  const pulse = async () => { $('#time').textContent = time(); try { const p = await AL.invoke('pulse'); $('#game').textContent = p.game || 'Ties Tweaker'; $('#stats').textContent = [p.ping == null ? T('İnternet yok') : `${Math.round(p.ping)} ms`, p.battery == null ? '' : T`%${p.battery} pil`].filter(Boolean).join(', '); if (!$('#empty').disabled && !$('#ram').dataset.done) $('#ram').textContent = T`%${p.load} dolu, ${AL.mb(p.availableMb)} boş`; } catch (e) {} };
   const nav = AL.nav({ scope: () => document.body, back: () => hide(), busy: () => !open, first: () => { const p = $('#player'); return p.classList.contains('empty-now') ? $('[data-src]', p) : $('[data-do=toggle]', p); } });
   async function hide(keep = false) {
     if (!open) return; open = false; AL.paused = true; stage.wake(false); clearInterval(timer);
@@ -42,7 +42,7 @@
   }
   async function enter(covered) {
     open = true; AL.paused = false; stage.wake(true); delete $('#ram').dataset.done; AL.showMark();
-    const w = $('#warn'); w.hidden = !covered; w.textContent = covered ? 'Oyun tam ekranı tamamen kaplıyor, overlay açılınca simge durumuna inmiş olabilir. Oyunun görüntü ayarından "Çerçevesiz" ya da "Borderless" seç.' : '';
+    const w = $('#warn'); w.hidden = !covered; w.textContent = covered ? T('Oyun tam ekranı tamamen kaplıyor, overlay açılınca simge durumuna inmiş olabilir. Oyunun görüntü ayarından "Çerçevesiz" ya da "Borderless" seç.') : '';
     requestAnimationFrame(() => document.body.classList.add('shown')); AL.sound('tab');
     music.refresh().then(() => nav.start()); mixer.refresh(); pulse(); clearInterval(timer); timer = setInterval(pulse, 5000);
     await AL.askBorderless(); if (open) nav.start();
@@ -59,7 +59,7 @@
     else if (b.id === 'console') { hide(true); AL.invoke('console_open').catch(fail); }
     else if (b.dataset.app) { try { await AL.invoke('launch_app', { id: b.dataset.app }); hide(true); } catch (x) { fail(x); } }
     else if (b.id === 'hud') { try { await AL.setPrefs({ hud: b.getAttribute('aria-checked') !== 'true' }); AL.sound('ok'); } catch (x) { fail(x); } }
-    else if (b.id === 'empty') { b.disabled = true; const r = $('#ram'); r.textContent = 'Boşaltılıyor, iki kez ölçüyoruz…'; try { const x = await AL.invoke('ram_empty'); r.textContent = x.freedMb > 0 ? `${AL.mb(x.freedMb)} açıldı` : 'Açılacak yer yokmuş'; } catch (x) { r.textContent = String(x); } r.dataset.done = 1; b.disabled = false; if (open) b.focus(); }
+    else if (b.id === 'empty') { b.disabled = true; const r = $('#ram'); r.textContent = T('Boşaltılıyor, iki kez ölçüyoruz…'); try { const x = await AL.invoke('ram_empty'); r.textContent = x.freedMb > 0 ? T`${AL.mb(x.freedMb)} açıldı` : T('Açılacak yer yokmuş'); } catch (x) { r.textContent = String(x); } r.dataset.done = 1; b.disabled = false; if (open) b.focus(); }
   });
   AL.invoke('overlay_ready');
 })();

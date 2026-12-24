@@ -5,9 +5,9 @@
   const VIDEO = ['YouTube', 'Twitch', 'Kick', 'Netflix'], BROWSERS = ['Microsoft Edge', 'Chrome', 'Firefox', 'Brave', 'Opera'];
   const P = { play: 'M7 4.500v15L19.500 12z', win: 'M4 5h16v14H4zM4 9h16', full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', x: 'M6 6l12 12M18 6L6 18', back: 'M14.500 5l-7 7 7 7', page: 'M4 5h16v14H4zM4 10h16M10 10v9', fold: 'M5 15l7-7 7 7', pip: 'M3 5h18v14H3zM12 11.500h6.500V16H12z', pull: 'M4 4v16M20 12H9M13 7l-5 5 5 5' };
   const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[p]}"/></svg>`;
-  const el = document.createElement('aside'); el.className = 'drawer'; el.id = 'side'; el.inert = true; el.setAttribute('aria-label', 'Oynatıcı');
-  el.innerHTML = `<div class="grip" role="separator" aria-orientation="vertical" aria-label="Oynatıcının genişliği" tabindex="0"></div>
-    <div class="side-top"><h2>Oynatıcı</h2><button type="button" class="ic" id="sideX" aria-label="Oynatıcıyı kapat">${svg('x')}</button></div>
+  const el = document.createElement('aside'); el.className = 'drawer'; el.id = 'side'; el.inert = true; el.setAttribute('aria-label', T('Oynatıcı'));
+  el.innerHTML = `<div class="grip" role="separator" aria-orientation="vertical" aria-label="${T`Oynatıcının genişliği`}" tabindex="0"></div>
+    <div class="side-top"><h2>${T`Oynatıcı`}</h2><button type="button" class="ic" id="sideX" aria-label="${T`Oynatıcıyı kapat`}">${svg('x')}</button></div>
     <div class="side-in"><div class="stage-v" id="stageV"><div class="cover-v" aria-hidden="true"></div><div class="tube" id="tube"><span></span></div></div>
     <div class="side-do" id="sideDo"></div><div class="music" id="sideMusic"></div></div>`;
   $('.framed').append(el);
@@ -53,15 +53,15 @@
   let drawn = '';
   function draw() {
     stage.classList.toggle('live', here()); stage.classList.toggle('busy', here() && dock.loading);
-    stage.hidden = !here() && !song; $('span', tube).textContent = here() ? `${dock.site || dock.title} açılıyor` : '';
+    stage.hidden = !here() && !song; $('span', tube).textContent = here() ? T`${dock.site || dock.title} açılıyor` : '';
     const list = [];
     if (here()) {
-      if (VIDEO.includes(dock.site) && mine()) list.push(dock.filled ? b('page', 'page', 'Siteyi göster') : b('fill', 'play', 'Sadece video'));
-      if (!dock.filled) list.push(small('back', 'back', 'Geri'));
-      list.push(small('full', 'full', 'Tam ekran'), ...(VIDEO.includes(dock.site) ? [small('pip', 'pip', 'Oyunun üstünde küçük pencerede izle')] : []), small('window', 'win', 'Ayrı pencerede aç'), small('hide', 'fold', 'Videoyu gizle, ses devam etsin'), small('close', 'x', 'Kapat'));
-    } else if (dock.label && (!song || mine())) list.push(b('show', 'play', VIDEO.includes(dock.site) ? 'İzle' : 'Siteyi göster'), small('close', 'x', 'Kapat'));
-    else if (own(song)) list.push(b('watch', 'play', VIDEO.includes(song.site) ? 'Burada izle' : 'Siteyi göster'), ...(VIDEO.includes(song.site) ? [small('pip', 'pip', 'Oyunun üstünde küçük pencerede izle')] : []));
-    else if (song && !song.last && song.site && (BROWSERS.includes(song.app) || ['YouTube', 'Twitch', 'Kick'].includes(song.site)) && !song.id.startsWith('own:')) list.push(b('pull', 'pull', 'Uygulamaya al'), ...(['YouTube', 'Twitch', 'Kick'].includes(song.site) ? [small('pip', 'pip', 'Oyunun üstünde küçük pencerede izle')] : []));
+      if (VIDEO.includes(dock.site) && mine()) list.push(dock.filled ? b('page', 'page', T('Siteyi göster')) : b('fill', 'play', T('Sadece video')));
+      if (!dock.filled) list.push(small('back', 'back', T('Geri')));
+      list.push(small('full', 'full', T('Tam ekran')), ...(VIDEO.includes(dock.site) ? [small('pip', 'pip', T('Oyunun üstünde küçük pencerede izle'))] : []), small('window', 'win', T('Ayrı pencerede aç')), small('hide', 'fold', T('Videoyu gizle, ses devam etsin')), small('close', 'x', T('Kapat')));
+    } else if (dock.label && (!song || mine())) list.push(b('show', 'play', VIDEO.includes(dock.site) ? T('İzle') : T('Siteyi göster')), small('close', 'x', T('Kapat')));
+    else if (own(song)) list.push(b('watch', 'play', VIDEO.includes(song.site) ? T('Burada izle') : T('Siteyi göster')), ...(VIDEO.includes(song.site) ? [small('pip', 'pip', T('Oyunun üstünde küçük pencerede izle'))] : []));
+    else if (song && !song.last && song.site && (BROWSERS.includes(song.app) || ['YouTube', 'Twitch', 'Kick'].includes(song.site)) && !song.id.startsWith('own:')) list.push(b('pull', 'pull', T('Uygulamaya al')), ...(['YouTube', 'Twitch', 'Kick'].includes(song.site) ? [small('pip', 'pip', T('Oyunun üstünde küçük pencerede izle'))] : []));
     const html = list.join(''); if (html !== drawn) { acts.innerHTML = drawn = html; } acts.hidden = !html;
     place();
   }
@@ -79,7 +79,7 @@
       else if (a === 'show') { hidden = false; draw(); }
       else if (a === 'pip') await (here() ? AL.invoke('pop_open', { url: null, label: dock.label }) : AL.pip(song));
       else if (a === 'watch') { hidden = false; await AL.invoke('dock_tab', { label: own(song) }); }
-      else if (a === 'pull') { x.setAttribute('aria-busy', 'true'); hidden = false; const r = await AL.invoke('media_pull', { id: song.id }); AL.toast(r.exact ? 'Uygulamaya alındı, oradaki durduruldu.' : 'Tam adresi okunamadı, adıyla aradık. Doğru olanı seç.'); }
+      else if (a === 'pull') { x.setAttribute('aria-busy', 'true'); hidden = false; const r = await AL.invoke('media_pull', { id: song.id }); AL.toast(r.exact ? T('Uygulamaya alındı, oradaki durduruldu.') : T('Tam adresi okunamadı, adıyla aradık. Doğru olanı seç.')); }
       else await AL.invoke('dock_do', { action: a });
     } catch (x) { say(x); }
     x.disabled = false; x.removeAttribute('aria-busy'); drawn = ''; draw();

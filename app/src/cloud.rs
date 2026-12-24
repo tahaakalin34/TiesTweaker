@@ -1,5 +1,6 @@
 //! Topluluk: shares, lists and likes themes. Nothing is sent before the user opens the page.
 //! There is no account: this PC makes one random key for itself the first time something is shared or liked.
+use ties_core::lang::tr;
 use crate::{base, lock, rosette, Prefs};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -18,8 +19,8 @@ pub fn address(raw: &str) -> Option<String> {
 }
 fn server() -> Result<String, String> {
     // Tests never reach the real community unless they name it.
-    if crate::quiet() { return address(&std::env::var("TIES_CLOUD").unwrap_or_default()).ok_or("Topluluk sunucusu henüz açılmadı".into()); }
-    address(&Prefs::load().cloud).or_else(|| address(HOME)).ok_or("Topluluk sunucusu henüz açılmadı".into())
+    if crate::quiet() { return address(&std::env::var("TIES_CLOUD").unwrap_or_default()).ok_or(tr("Topluluk sunucusu henüz açılmadı").into()); }
+    address(&Prefs::load().cloud).or_else(|| address(HOME)).ok_or(tr("Topluluk sunucusu henüz açılmadı").into())
 }
 #[derive(Deserialize)]
 struct Saved { key: String }
@@ -29,11 +30,11 @@ fn key(make: bool) -> Result<Option<String>, String> {
     if k.is_some() { return Ok(k.clone()); }
     let file = base().join("community.json");
     match std::fs::read(&file) {
-        Ok(b) => *k = Some(serde_json::from_slice::<Saved>(&b).ok().map(|s| s.key).filter(|k| k.len() == 64 && k.bytes().all(|c| c.is_ascii_hexdigit())).ok_or("Topluluk anahtarın okunamadı (community.json)")?),
+        Ok(b) => *k = Some(serde_json::from_slice::<Saved>(&b).ok().map(|s| s.key).filter(|k| k.len() == 64 && k.bytes().all(|c| c.is_ascii_hexdigit())).ok_or(tr("Topluluk anahtarın okunamadı (community.json)"))?),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound && make => {
             use windows_sys::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
             let mut b = [0u8; 32];
-            if unsafe { BCryptGenRandom(std::ptr::null_mut(), b.as_mut_ptr(), 32, BCRYPT_USE_SYSTEM_PREFERRED_RNG) } != 0 { return Err("Anahtar üretilemedi".into()); }
+            if unsafe { BCryptGenRandom(std::ptr::null_mut(), b.as_mut_ptr(), 32, BCRYPT_USE_SYSTEM_PREFERRED_RNG) } != 0 { return Err(tr("Anahtar üretilemedi").into()); }
             let new: String = b.iter().map(|b| format!("{b:02x}")).collect();
             ties_core::write_json(&file, &json!({ "key": new }))?;
             *k = Some(new);
@@ -55,11 +56,11 @@ fn ask(method: &str, path: &str, body: Option<Value>, make: bool) -> Result<Valu
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).creation_flags(0x0800_0000).spawn().map_err(|e| e.to_string())?;
     p.stdin.take().unwrap().write_all(c.as_bytes()).map_err(|e| e.to_string())?;
     let o = p.wait_with_output().map_err(|e| e.to_string())?;
-    if !o.status.success() { return Err("Topluluk sunucusuna ulaşılamadı, internetini kontrol et".into()); }
+    if !o.status.success() { return Err(tr("Topluluk sunucusuna ulaşılamadı, internetini kontrol et").into()); }
     let text = String::from_utf8_lossy(&o.stdout);
     let (body, code) = text.rsplit_once('\n').unwrap_or(("", ""));
-    let v: Value = serde_json::from_str(body).map_err(|_| "Topluluk sunucusunun cevabı anlaşılmadı")?;
-    if code.starts_with('2') { Ok(v) } else { Err(v["error"].as_str().map(|s| s.chars().take(160).collect()).unwrap_or_else(|| "Topluluk sunucusu isteği geri çevirdi".into())) }
+    let v: Value = serde_json::from_str(body).map_err(|_| tr("Topluluk sunucusunun cevabı anlaşılmadı"))?;
+    if code.starts_with('2') { Ok(v) } else { Err(v["error"].as_str().map(|s| ties_core::lang::stored(&s.chars().take(160).collect::<String>())).unwrap_or_else(|| tr("Topluluk sunucusu isteği geri çevirdi").into())) }
 }
 fn plain(q: &str) -> String { q.bytes().map(|b| if b.is_ascii_alphanumeric() { (b as char).to_string() } else { format!("%{b:02X}") }).collect() }
 

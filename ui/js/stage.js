@@ -2,16 +2,16 @@
    in the theme's colours. The page itself is a separate view that is told where the hole in the frame is. */
 (function () {
   const { $, $$, esc } = AL;
-  const TABS = [['Spotify', 'https://open.spotify.com/', 'Spotify\'da ara', q => 'https://open.spotify.com/search/' + encodeURIComponent(q)], ['YouTube', 'https://www.youtube.com/', 'YouTube\'da ara', q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q)],
-    ['Kick', 'https://kick.com/', 'Yayıncı adı', q => AL.stream(q, 'Kick')], ['Twitch', 'https://www.twitch.tv/', 'Yayıncı adı', q => AL.stream(q, 'Twitch')], ['Web', 'https://www.google.com/', 'Adres ya da arama', q => q]];
+  const TABS = [['Spotify', 'https://open.spotify.com/', T('Spotify\'da ara'), q => 'https://open.spotify.com/search/' + encodeURIComponent(q)], ['YouTube', 'https://www.youtube.com/', T('YouTube\'da ara'), q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q)],
+    ['Kick', 'https://kick.com/', T('Yayıncı adı'), q => AL.stream(q, 'Kick')], ['Twitch', 'https://www.twitch.tv/', T('Yayıncı adı'), q => AL.stream(q, 'Twitch')], ['Web', 'https://www.google.com/', T('Adres ya da arama'), q => q]];
   const VIDEO = ['YouTube', 'Kick', 'Twitch', 'Netflix'];
   const P = { back: 'M14.500 5l-7 7 7 7', page: 'M4 5h16v14H4zM4 10h16M10 10v9', play: 'M7 4.500v15L19.500 12z', pip: 'M3 5h18v14H3zM12 11.500h6.500V16H12z', out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', x: 'M6 6l12 12M18 6L6 18', find: 'M10.500 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L21 21' };
   const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[p]}"/></svg>`;
   /** o: say(error), song() -> what the panel's buttons steer, changed(on), refresh() */
   AL.stage = o => {
-    const el = document.createElement('section'); el.className = 'inside'; el.hidden = true; el.setAttribute('aria-label', 'Overlay ekranı');
-    el.innerHTML = `<header class="ihead"><div class="itabs" role="group" aria-label="Site">${TABS.map(([n]) => `<button type="button" data-f data-tab="${n}" aria-pressed="false">${AL.logo(n) || `<i class="logo web">${svg('page')}</i>`}<span>${n}</span></button>`).join('')}</div>
-      <form class="ifind"><input type="text" data-f spellcheck="false" autocomplete="off"><button type="submit" class="ic" data-f aria-label="Ara">${svg('find')}</button></form><div class="iacts"></div></header>
+    const el = document.createElement('section'); el.className = 'inside'; el.hidden = true; el.setAttribute('aria-label', T('Overlay ekranı'));
+    el.innerHTML = `<header class="ihead"><div class="itabs" role="group" aria-label="${T`Site`}">${TABS.map(([n]) => `<button type="button" data-f data-tab="${n}" aria-pressed="false">${AL.logo(n) || `<i class="logo web">${svg('page')}</i>`}<span>${n}</span></button>`).join('')}</div>
+      <form class="ifind"><input type="text" data-f spellcheck="false" autocomplete="off"><button type="submit" class="ic" data-f aria-label="${T`Ara`}">${svg('find')}</button></form><div class="iacts"></div></header>
       <p class="ihint" hidden></p><div class="ihole"><span role="status"></span></div>`;
     document.body.append(el);
     const hole = $('.ihole', el), acts = $('.iacts', el), input = $('input', el), hint = $('.ihint', el);
@@ -31,11 +31,11 @@
       if (hit && hit !== tab) tab = hit;
       $$('[data-tab]', el).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
       const t = TABS.find(t => t[0] === tab); if (t) { input.placeholder = t[2]; input.setAttribute('aria-label', t[2]); }
-      const html = (here() ? (video && mine() ? (dock.filled ? btn('page', 'page', 'Siteyi göster') : btn('fill', 'play', 'Sadece videoyu göster')) : '') + (dock.filled ? '' : btn('back', 'back', 'Geri')) + (video ? btn('pip', 'pip', 'Oyunun üstünde küçük pencerede izle', 'Oyunda izle') : '') : '') + btn('out', 'out', 'Tarayıcında aç') + btn('close', 'x', 'Kapat');
+      const html = (here() ? (video && mine() ? (dock.filled ? btn('page', 'page', T('Siteyi göster')) : btn('fill', 'play', T('Sadece videoyu göster'))) : '') + (dock.filled ? '' : btn('back', 'back', T('Geri'))) + (video ? btn('pip', 'pip', T('Oyunun üstünde küçük pencerede izle'), T('Oyunda izle')) : '') : '') + btn('out', 'out', T('Tarayıcında aç')) + btn('close', 'x', T('Kapat'));
       if (html !== drawn) { const f = el.contains(document.activeElement) && document.activeElement.dataset.i; acts.innerHTML = drawn = html; if (f) { const n = $(`[data-i="${f}"]`, acts); if (n) n.focus({ preventScroll: true }); } }
-      $('span', hole).textContent = here() ? `${tab === 'Web' ? 'Sayfa' : tab} açılıyor` : ''; el.classList.toggle('busy', here() && !!dock.loading);
+      $('span', hole).textContent = here() ? T`${tab === 'Web' ? T('Sayfa') : tab} açılıyor` : ''; el.classList.toggle('busy', here() && !!dock.loading);
       const s = accounts && accounts.services.find(s => s.name === tab), ask = here() && s && !s.signed && !dock.filled && !/accounts\.|\/login/.test(dock.url || '');
-      if (hint.hidden === !!ask || (ask && hint.dataset.n !== tab)) { hint.hidden = !ask; hint.dataset.n = tab; if (ask) hint.innerHTML = `<span>${tab === 'Spotify' ? 'Çalma listelerin için' : tab === 'YouTube' ? 'Aboneliklerin için' : 'Takip ettiklerin için'} bir kez giriş yap, burada açık kalır.</span><button type="button" class="btn btn--sm" data-f data-i="login">Giriş yap</button>`; }
+      if (hint.hidden === !!ask || (ask && hint.dataset.n !== tab)) { hint.hidden = !ask; hint.dataset.n = tab; if (ask) hint.innerHTML = `<span>${T`${tab === 'Spotify' ? T('Çalma listelerin için') : tab === 'YouTube' ? T('Aboneliklerin için') : T('Takip ettiklerin için')} bir kez giriş yap, burada açık kalır.`}</span><button type="button" class="btn btn--sm" data-f data-i="login">${T`Giriş yap`}</button>`; }
       place();
     }
     const light = c => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1, 1); const [r, g, b] = x.getImageData(0, 0, 1, 1).data; return r * .3 + g * .59 + b * .11 > 128; };
@@ -50,7 +50,7 @@
     }
     /** Opens an address here. The frame comes at once, the page when it is ready. */
     async function open(url, name) {
-      if (name) tab = name; show(true); draw(); $('span', hole).textContent = `${tab === 'Web' || !tab ? 'Sayfa' : tab} açılıyor`;
+      if (name) tab = name; show(true); draw(); $('span', hole).textContent = T`${tab === 'Web' || !tab ? T('Sayfa') : tab} açılıyor`;
       if (here() && dock.site !== name && VIDEO.includes(dock.site)) await AL.invoke('media_do', { id: 'tab:' + dock.label, action: 'pause', value: null }).catch(() => {}); // two streams at once is only noise
       await AL.invoke('dock_open', { url, over: true });
     }
@@ -59,7 +59,7 @@
       try {
         if (b.dataset.tab) { const t = TABS.find(t => t[0] === b.dataset.tab); if (dock.site === t[0]) return; AL.sound('tab'); await open(t[1], t[0]); if (t[0] === 'Spotify') o.spotify(); }
         else if (a === 'pip') { await AL.invoke('pop_open', { url: null, label: dock.label }); show(false); }
-        else if (a === 'out') { await AL.invoke('outside_open', { url: here() && dock.url.startsWith('https:') ? dock.url : TABS.find(t => t[0] === tab)[1] }); if (here() && mine() && !dock.plain) await AL.invoke('media_do', { id: 'tab:' + dock.label, action: 'pause', value: null }).catch(() => {}); o.say('Tarayıcında açıldı.', false); }
+        else if (a === 'out') { await AL.invoke('outside_open', { url: here() && dock.url.startsWith('https:') ? dock.url : TABS.find(t => t[0] === tab)[1] }); if (here() && mine() && !dock.plain) await AL.invoke('media_do', { id: 'tab:' + dock.label, action: 'pause', value: null }).catch(() => {}); o.say(T('Tarayıcında açıldı.'), false); }
         else if (a === 'close') { AL.sound('back'); if (here()) await AL.invoke('dock_do', { action: 'close' }); show(false); }
         else if (a === 'login') await AL.invoke('dock_open', { url: accounts.services.find(s => s.name === tab).login, over: true });
         else if (a) await AL.invoke('dock_do', { action: a });

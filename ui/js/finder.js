@@ -1,7 +1,7 @@
 /* "Oyun ekle": type a name and pick the program. Only real programs are listed, never shortcuts. */
 (function () {
   const { $, $$, esc } = AL, faces = new Map();
-  const plain = s => s.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), tight = s => s.replace(/ /g, '');
+  const plain = s => s.toLocaleLowerCase(LANG.code).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), tight = s => s.replace(/ /g, '');
   /** Name first, then folder. "rocketleague", "rocket league" and "rock lea" all find it. */
   function rank(p, words, joined) {
     const n = p.n, t = p.t, more = p.listed ? 25 : 0; // what Windows lists as a program goes before loose files
@@ -11,8 +11,8 @@
   }
   /** Resolves with the id of the added game, or null. */
   AL.findGame = known => new Promise(done => {
-    const have = new Set(known.map(g => g.exe.toLowerCase())), d = document.createElement('dialog'); d.className = 'ask seek-game'; d.setAttribute('aria-label', 'Oyun ekle');
-    d.innerHTML = `<input type="search" placeholder="Oyunun ya da programın adını yaz" aria-label="Oyunun ya da programın adı" spellcheck="false" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="found"><ul class="found" id="found" role="listbox" aria-label="Programlar"></ul><div class="seek-foot"><span role="status"></span><button type="button" class="btn btn--sm" data-browse>Dosyadan seç</button></div>`;
+    const have = new Set(known.map(g => g.exe.toLowerCase())), d = document.createElement('dialog'); d.className = 'ask seek-game'; d.setAttribute('aria-label', T('Oyun ekle'));
+    d.innerHTML = `<input type="search" placeholder="${T`Oyunun ya da programın adını yaz`}" aria-label="${T`Oyunun ya da programın adı`}" spellcheck="false" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="found"><ul class="found" id="found" role="listbox" aria-label="${T`Programlar`}"></ul><div class="seek-foot"><span role="status"></span><button type="button" class="btn btn--sm" data-browse>${T`Dosyadan seç`}</button></div>`;
     document.body.append(d);
     const box = $('.found', d), input = $('input', d), state = $('[role=status]', d); let all = [], hits = [], at = 0, deep = true, result = null;
     const listed = new Set(), folder = e => e.slice(0, e.lastIndexOf('\\') + 1).toLowerCase(), file = e => e.slice(e.lastIndexOf('\\') + 1).toLowerCase();
@@ -28,7 +28,7 @@
       const q = plain(input.value), words = q.split(' ').filter(Boolean), keep = hits[at] && hits[at].exe;
       hits = (q ? all.map(p => [rank(p, words, tight(q)), p]).filter(x => x[0]).sort((a, b) => b[0] - a[0] || a[1].name.length - b[1].name.length).map(x => x[1]) : all.filter(p => !have.has(p.exe.toLowerCase()))).slice(0, 40);
       at = Math.max(0, hits.findIndex(p => p.exe === keep));
-      box.innerHTML = hits.length ? hits.map((p, i) => `<li role="option" id="hit${i}" aria-selected="${i === at}" data-i="${i}"><i class="face">${esc(p.name[0])}</i><span><b>${esc(p.name)}</b><small><bdi>${esc(p.exe)}</bdi></small></span>${have.has(p.exe.toLowerCase()) ? '<span class="badge">Listede</span>' : ''}</li>`).join('') : `<li class="none">${deep ? 'Klasörlere bakılıyor…' : q ? 'Bu isimde bir program yok. "Dosyadan seç" ile kendin göster.' : 'Program bulunamadı.'}</li>`;
+      box.innerHTML = hits.length ? hits.map((p, i) => `<li role="option" id="hit${i}" aria-selected="${i === at}" data-i="${i}"><i class="face">${esc(p.name[0])}</i><span><b>${esc(p.name)}</b><small><bdi>${esc(p.exe)}</bdi></small></span>${have.has(p.exe.toLowerCase()) ? `<span class="badge">${T`Listede`}</span>` : ''}</li>`).join('') : `<li class="none">${deep ? T('Klasörlere bakılıyor…') : q ? T('Bu isimde bir program yok. "Dosyadan seç" ile kendin göster.') : T('Program bulunamadı.')}</li>`;
       input.setAttribute('aria-activedescendant', hits.length ? 'hit' + at : '');
       $$('[data-i]', box).slice(0, 14).forEach(li => face(li, hits[li.dataset.i]));
     }
@@ -42,10 +42,10 @@
     $('[data-browse]', d).addEventListener('click', async e => { e.target.disabled = true; await add(null); e.target.disabled = false; });
     d.addEventListener('click', e => { if (e.target === d) d.close(); });
     d.addEventListener('close', () => { d.remove(); done(result); });
-    d.showModal(); input.focus(); draw(); state.textContent = 'Klasörlere bakılıyor…';
+    d.showModal(); input.focus(); draw(); state.textContent = T('Klasörlere bakılıyor…');
     (async () => {
       take(await AL.invoke('find_programs', { deep: false }).catch(() => []), true); if (!d.isConnected) return; draw();
-      take(await AL.invoke('find_programs', { deep: true }).catch(() => [])); if (!d.isConnected) return; deep = false; draw(); state.textContent = `${all.length} program bulundu`;
+      take(await AL.invoke('find_programs', { deep: true }).catch(() => [])); if (!d.isConnected) return; deep = false; draw(); state.textContent = T`${all.length} program bulundu`;
     })();
   });
 })();

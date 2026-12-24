@@ -1,6 +1,7 @@
 //! The built-in browser: our own bar on top, web pages below, each tab its own web view. Pages live in their own profile and
 //! can never call the app (see `main.rs`, which refuses every call that does not come from our own pages).
 //! Ads are blocked by uBlock Origin Lite, taken unmodified from its official releases and checked against the published hash.
+use ties_core::lang::tr;
 use crate::{base, lock, Prefs};
 use serde::Serialize;
 use std::{fs, os::windows::process::CommandExt, path::PathBuf, process::Command, sync::{atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering::Relaxed}, Mutex}};
@@ -90,7 +91,7 @@ fn window(app: &AppHandle, big: bool) -> tauri::Result<Window> {
 }
 fn make(app: &AppHandle, big: bool, show: bool) -> tauri::Result<Window> {
     let w = app.state::<Web>();
-    let win = WindowBuilder::new(app, "web").visible(show).title("Ties Tarayıcı").inner_size(1200.0, 820.0).min_inner_size(520.0, 400.0).decorations(false).background_color(Color(0, 0, 0, 255));
+    let win = WindowBuilder::new(app, "web").visible(show).title(tr("Ties Tarayıcı")).inner_size(1200.0, 820.0).min_inner_size(520.0, 400.0).decorations(false).background_color(Color(0, 0, 0, 255));
     let win = if crate::quiet() { win.position(crate::screens::FAR, 0.0).focused(false).skip_taskbar(true) } else { win.fullscreen(big) }.build()?;
     w.hwnd.store(win.hwnd()?.0 as isize, Relaxed);
     let mut bar = WebviewBuilder::new("webbar", WebviewUrl::App("browser.html".into())).additional_browser_args(&crate::screens::args(app));
@@ -120,10 +121,10 @@ enum Place { Window, Side, Pop }
 fn place_of(app: &AppHandle, label: &str) -> Place { if is_docked(app, label) { Place::Side } else if is_popped(app, label) { Place::Pop } else { Place::Window } }
 fn new_tab(app: &AppHandle, url: Url, place: Place) -> Result<(), String> {
     let side = place == Place::Side;
-    let win = app.get_window(match place { Place::Side => dock_window(app), Place::Pop => "pop", Place::Window => "web" }).ok_or("Tarayıcı kapalı")?;
+    let win = app.get_window(match place { Place::Side => dock_window(app), Place::Pop => "pop", Place::Window => "web" }).ok_or(tr("Tarayıcı kapalı"))?;
     let w = app.state::<Web>();
     let (label, bare) = (format!("page-{}", w.next.fetch_add(1, Relaxed)), plain(&url));
-    lock(&w.tabs).push(Tab { label: label.clone(), title: url.host_str().unwrap_or("Yeni sekme").into(), url: url.to_string(), loading: true, plain: bare });
+    lock(&w.tabs).push(Tab { label: label.clone(), title: url.host_str().unwrap_or(tr("Yeni sekme")).into(), url: url.to_string(), loading: true, plain: bare });
     if side { clear_dock(app); *lock(&w.docked) = label.clone(); } else if place == Place::Pop { clear_pop(app); *lock(&w.popped) = label.clone(); } else { *lock(&w.active) = label.clone(); }
     let change = |app: &AppHandle, label: &str, f: &dyn Fn(&mut Tab)| { if let Some(t) = lock(&app.state::<Web>().tabs).iter_mut().find(|t| t.label == label) { f(t); } tell(app); };
     let (a1, a2, a3) = (app.clone(), app.clone(), app.clone());
@@ -236,7 +237,7 @@ const KICK: &str = include_str!("looks/kick.css");
 #[tauri::command(async)]
 pub fn dock_paint(app: AppHandle, colors: std::collections::BTreeMap<String, String>) -> Result<(), String> {
     let ok = |s: &str| !s.is_empty() && s.len() < 60 && s.chars().all(|c| c.is_ascii_alphanumeric() || "#(),.% /-".contains(c));
-    if !colors.iter().all(|(k, v)| k.len() < 12 && k.chars().all(|c| c.is_ascii_lowercase()) && ok(v)) { return Err("Geçersiz renk".into()); }
+    if !colors.iter().all(|(k, v)| k.len() < 12 && k.chars().all(|c| c.is_ascii_lowercase()) && ok(v)) { return Err(tr("Geçersiz renk").into()); }
     let dark = colors.get("scheme").is_none_or(|s| s != "light");
     *lock(&app.state::<Web>().paint) = colors.iter().filter(|(k, _)| *k != "scheme").map(|(k, v)| format!("--t-{k}:{v};")).collect();
     DARK.store(dark, Relaxed);
@@ -284,7 +285,7 @@ fn to_browser(app: &AppHandle, v: &tauri::Webview, show: bool) -> Result<(), Str
 #[tauri::command(async)]
 pub fn dock_open(app: AppHandle, url: String, over: Option<bool>) -> Result<(), String> {
     let (w, over) = (app.state::<Web>(), over.unwrap_or(false));
-    let u = address(&url).ok_or("Bu adres açılamıyor")?;
+    let u = address(&url).ok_or(tr("Bu adres açılamıyor"))?;
     {
         let _one = lock(&w.opening);
         if !plain(&u) && Prefs::load().block_ads { if let Err(e) = fetch_blocker(&app) { eprintln!("{e}"); } }
@@ -314,8 +315,8 @@ pub fn dock_tab(app: AppHandle, label: String, over: Option<bool>) -> Result<(),
     let (w, over) = (app.state::<Web>(), over.unwrap_or(false));
     let there = is_docked(&app, &label);
     if there && w.over.load(Relaxed) == over { tell(&app); return Ok(()); }
-    if !lock(&w.tabs).iter().any(|t| t.label == label) { return Err("Bu sekme kapanmış".into()); }
-    let (v, win) = (app.get_webview(&label).ok_or("Bu sekme kapanmış")?, app.get_window(if over { "overlay" } else { "main" }).ok_or("Pencere kapalı")?);
+    if !lock(&w.tabs).iter().any(|t| t.label == label) { return Err(tr("Bu sekme kapanmış").into()); }
+    let (v, win) = (app.get_webview(&label).ok_or(tr("Bu sekme kapanmış"))?, app.get_window(if over { "overlay" } else { "main" }).ok_or(tr("Pencere kapalı"))?);
     let popped = is_popped(&app, &label);
     let _ = v.eval(MOVE);
     if w.full.load(Relaxed) && *lock(&w.active) == label { w.full.store(false, Relaxed); if let Some(b) = app.get_window("web") { let _ = b.set_fullscreen(false); } }
@@ -381,7 +382,7 @@ fn pop_place(app: &AppHandle) {
 fn pop_window(app: &AppHandle) -> tauri::Result<Window> {
     if let Some(w) = app.get_window("pop") { return Ok(w); }
     // It never takes the keyboard: the game goes on. Clicks still reach it.
-    let win = WindowBuilder::new(app, "pop").visible(false).title("Ties Küçük Pencere").inner_size(480.0, 270.0).min_inner_size(240.0, 135.0).decorations(false).always_on_top(true).skip_taskbar(true).focusable(false).focused(false).background_color(Color(0, 0, 0, 255));
+    let win = WindowBuilder::new(app, "pop").visible(false).title(tr("Ties Küçük Pencere")).inner_size(480.0, 270.0).min_inner_size(240.0, 135.0).decorations(false).always_on_top(true).skip_taskbar(true).focusable(false).focused(false).background_color(Color(0, 0, 0, 255));
     let win = if crate::quiet() { win.position(crate::screens::FAR, 0.0) } else { win }.build()?;
     let mut bar = WebviewBuilder::new("popbar", WebviewUrl::App("pop.html".into())).additional_browser_args(&crate::screens::args(app));
     if let Some(d) = crate::sandbox_web() { bar = bar.data_directory(d); }
@@ -416,8 +417,8 @@ pub fn pop_open(app: AppHandle, url: Option<String>, label: Option<String>) -> R
     let text = |e: tauri::Error| e.to_string();
     if let Some(l) = label {
         if is_popped(&app, &l) { return Ok(()); }
-        if !lock(&w.tabs).iter().any(|t| t.label == l) { return Err("Bu sekme kapanmış".into()); }
-        let v = app.get_webview(&l).ok_or("Bu sekme kapanmış")?;
+        if !lock(&w.tabs).iter().any(|t| t.label == l) { return Err(tr("Bu sekme kapanmış").into()); }
+        let v = app.get_webview(&l).ok_or(tr("Bu sekme kapanmış"))?;
         let win = pop_window(&app).map_err(text)?;
         let _ = v.eval(MOVE);
         if w.full.load(Relaxed) && *lock(&w.active) == l { w.full.store(false, Relaxed); if let Some(b) = app.get_window("web") { let _ = b.set_fullscreen(false); } }
@@ -429,7 +430,7 @@ pub fn pop_open(app: AppHandle, url: Option<String>, label: Option<String>) -> R
         *lock(&w.popped) = l.clone();
         left_window(&app, &l); layout(&app);
     } else {
-        let u = address(&url.unwrap_or_default()).ok_or("Bir adres ya da yayıncı adı yaz")?;
+        let u = address(&url.unwrap_or_default()).ok_or(tr("Bir adres ya da yayıncı adı yaz"))?;
         if !plain(&u) && Prefs::load().block_ads { if let Err(e) = fetch_blocker(&app) { eprintln!("{e}"); } }
         pop_window(&app).map_err(text)?;
         if let Err(e) = new_tab(&app, u, Place::Pop) { if let Some(p) = app.get_window("pop") { let _ = p.destroy(); } return Err(e); }
@@ -443,14 +444,14 @@ pub fn pop_open(app: AppHandle, url: Option<String>, label: Option<String>) -> R
 pub fn pop_do(app: AppHandle, action: String, value: Option<String>) -> Result<(), String> {
     let w = app.state::<Web>();
     let l = lock(&w.popped).clone();
-    if l.is_empty() { return Err("Küçük pencere kapalı".into()); }
+    if l.is_empty() { return Err(tr("Küçük pencere kapalı").into()); }
     match (action.as_str(), value) {
         ("corner", Some(v)) => { Prefs::patch(serde_json::json!({ "popCorner": v }))?; pop_place(&app); }
-        ("size", Some(v)) => { Prefs::patch(serde_json::json!({ "popWidth": v.parse::<u32>().map_err(|_| "Geçersiz ayar")? }))?; pop_place(&app); }
+        ("size", Some(v)) => { Prefs::patch(serde_json::json!({ "popWidth": v.parse::<u32>().map_err(|_| tr("Geçersiz ayar"))? }))?; pop_place(&app); }
         ("page", _) => { if let Some(v) = app.get_webview(&l) { let _ = v.eval(OPEN); } w.pop_filled.store(false, Relaxed); pop_layout(&app); }
         ("side", _) => { dock_tab(app.clone(), l, None)?; crate::screens::to_desktop(&app); return Ok(()); }
         ("close", _) => { clear_pop(&app); if let Some(p) = app.get_window("pop") { let _ = p.destroy(); } }
-        _ => return Err("Geçersiz istek".into()),
+        _ => return Err(tr("Geçersiz istek").into()),
     }
     tell(&app);
     Ok(())
@@ -495,7 +496,7 @@ const OPEN: &str = "(()=>{const T=window[Symbol.for('ties')];if(document.fullscr
 pub fn dock_do(app: AppHandle, action: String) -> Result<(), String> {
     let w = app.state::<Web>();
     let l = lock(&w.docked).clone();
-    let v = app.get_webview(&l).ok_or("Yan tarafta açık bir sayfa yok")?;
+    let v = app.get_webview(&l).ok_or(tr("Yan tarafta açık bir sayfa yok"))?;
     let text = |e: tauri::Error| e.to_string();
     match action.as_str() {
         "fill" | "watch" => {
@@ -515,7 +516,7 @@ pub fn dock_do(app: AppHandle, action: String) -> Result<(), String> {
             window(&app, false).map_err(text)?;
         }
         "close" => { lock(&w.docked).clear(); w.filled.store(false, Relaxed); w.wide.store(false, Relaxed); v.close().map_err(text)?; lock(&w.tabs).retain(|t| t.label != l); }
-        _ => return Err("Geçersiz istek".into()),
+        _ => return Err(tr("Geçersiz istek").into()),
     }
     tell(&app);
     Ok(())
@@ -559,10 +560,10 @@ pub fn steer(app: &AppHandle, label: &str, action: &str, value: f64) -> Result<(
         "toggle" => "m.paused?m.play():m.pause()".into(), "play" => "m.play()".into(), "pause" => "m.pause()".into(), "next" => "nx&&nx({action:'nexttrack'})".into(), "prev" => "pv&&pv({action:'previoustrack'})".into(),
         "seek" => format!("m.currentTime={}", v.max(0.0)), "volume" => { let v = v.clamp(0.0, 1.0); format!("if(vp){{vp.unMute();vp.setVolume({})}}else{{m.muted=false;m.volume={v}}}", (v * 100.0).round()) }
         "mute" => { let on = v == 1.0; format!("if(vp){{vp.{}()}}else{{m.muted={on}}}", if on { "mute" } else { "unMute" }) }
-        _ => return Err("Geçersiz istek".into()),
+        _ => return Err(tr("Geçersiz istek").into()),
     };
     let done = ask(app, &[label.to_string()], &format!("(()=>{{{FIND}if(!m)return false;{act};return true}})()"), 4000);
-    match done.first() { Some(d) if d.1 == true => Ok(()), Some(_) => Err("Bu sekmede çalan bir şey yok".into()), None => Err("Sekme şu an cevap vermiyor".into()) }
+    match done.first() { Some(d) if d.1 == true => Ok(()), Some(_) => Err(tr("Bu sekmede çalan bir şey yok").into()), None => Err(tr("Sekme şu an cevap vermiyor").into()) }
 }
 /// The tab's cover picture, fetched by the page itself.
 pub fn picture(app: &AppHandle, label: &str) -> Option<String> {
@@ -580,7 +581,7 @@ pub fn picture(app: &AppHandle, label: &str) -> Option<String> {
 pub fn web_open(app: AppHandle, url: Option<String>, big: bool) -> Result<(), String> {
     let w = app.state::<Web>();
     let _one = lock(&w.opening);
-    let url = match url { Some(u) => Some(address(&u).ok_or("Bu adres açılamıyor")?), None => None };
+    let url = match url { Some(u) => Some(address(&u).ok_or(tr("Bu adres açılamıyor"))?), None => None };
     window(&app, big).map_err(|e| e.to_string())?;
     if url.as_ref().is_some_and(|u| !plain(u)) && Prefs::load().block_ads { if let Err(e) = fetch_blocker(&app) { eprintln!("{e}"); } }
     // The same site twice means "go back to it": music keeps playing in its tab.
@@ -603,10 +604,10 @@ pub fn hide(app: &AppHandle) {
 }
 #[tauri::command(async)]
 pub fn web_do(app: AppHandle, state: State<Web>, action: String, value: Option<String>) -> Result<(), String> {
-    let win = app.get_window("web").ok_or("Tarayıcı kapalı")?;
+    let win = app.get_window("web").ok_or(tr("Tarayıcı kapalı"))?;
     let text = |e: tauri::Error| e.to_string();
     match (action.as_str(), value) {
-        ("go", Some(v)) => { let u = address(&v).ok_or("Bu adres açılamıyor")?; match active(&app) { Some(p) if !plain(&u) => p.navigate(u).map_err(text)?, _ => add_tab(&app, u)? } }
+        ("go", Some(v)) => { let u = address(&v).ok_or(tr("Bu adres açılamıyor"))?; match active(&app) { Some(p) if !plain(&u) => p.navigate(u).map_err(text)?, _ => add_tab(&app, u)? } }
         ("new", v) => { drop(win); return web_open(app.clone(), Some(v.unwrap_or("https://duckduckgo.com/?q=".into())), state.big.load(Relaxed)); }
         ("back", _) => back(&app),
         ("forward", _) => if let Some(v) = active(&app) { v.eval("history.forward()").map_err(text)?; },
@@ -625,7 +626,7 @@ pub fn web_do(app: AppHandle, state: State<Web>, action: String, value: Option<S
         ("max", _) => if win.is_maximized().map_err(text)? { win.unmaximize().map_err(text)? } else { win.maximize().map_err(text)? },
         ("quit", _) => win.close().map_err(text)?,
         ("drag", _) => win.start_dragging().map_err(text)?,
-        _ => return Err("Geçersiz istek".into()),
+        _ => return Err(tr("Geçersiz istek").into()),
     }
     tell(&app);
     Ok(())
@@ -640,7 +641,7 @@ pub fn web_forget(app: AppHandle) -> Result<(), String> {
     if side { let _ = dock_do(app.clone(), "close".into()); if app.get_window("web").is_none() { std::thread::sleep(std::time::Duration::from_millis(1500)); } }
     crate::accounts::forget(&app);
     if let Some(w) = app.get_window("web") { let _ = w.destroy(); std::thread::sleep(std::time::Duration::from_millis(1500)); }
-    for d in ["browser", "browser-plain"] { let d = base().join(d); if d.is_dir() { fs::remove_dir_all(&d).map_err(|_| "Tarayıcı hâlâ kapanıyor, birkaç saniye sonra tekrar dene")?; } }
+    for d in ["browser", "browser-plain"] { let d = base().join(d); if d.is_dir() { fs::remove_dir_all(&d).map_err(|_| tr("Tarayıcı hâlâ kapanıyor, birkaç saniye sonra tekrar dene"))?; } }
     let _ = fs::remove_file(base().join("extensions-added"));
     UP.store(0, Relaxed);
     Ok(())
@@ -688,7 +689,7 @@ fn switch(app: &AppHandle, on: bool) {
 fn curl(args: &[&str]) -> Result<Vec<u8>, String> {
     let exe = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into()) + r"\System32\curl.exe";
     let o = Command::new(exe).args(["-sfL", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "5", "-A", "TiesTweaker"]).args(args).creation_flags(0x0800_0000).output().map_err(|e| e.to_string())?;
-    if o.status.success() { Ok(o.stdout) } else { Err("Reklam engelleyici indirilemedi, internetini kontrol et".into()) }
+    if o.status.success() { Ok(o.stdout) } else { Err(tr("Reklam engelleyici indirilemedi, internetini kontrol et").into()) }
 }
 pub fn sha256(data: &[u8]) -> String {
     use windows_sys::Win32::Security::Cryptography::{BCryptHash, BCRYPT_SHA256_ALG_HANDLE};
@@ -705,14 +706,14 @@ fn fetch_blocker(app: &AppHandle) -> Result<(), String> {
     if have && (fresh || !lock(&app.state::<Web>().tabs).is_empty()) { return Ok(()); }
     let say = |t: &str| { *lock(&app.state::<Web>().blocker) = t.into(); tell(app); };
     let work = || -> Result<(), String> {
-        let v: serde_json::Value = serde_json::from_slice(&curl(&["--max-time", if have { "6" } else { "20" }, "https://api.github.com/repos/uBlockOrigin/uBOL-home/releases/latest"])?).map_err(|_| "Sürüm bilgisi okunamadı")?;
+        let v: serde_json::Value = serde_json::from_slice(&curl(&["--max-time", if have { "6" } else { "20" }, "https://api.github.com/repos/uBlockOrigin/uBOL-home/releases/latest"])?).map_err(|_| tr("Sürüm bilgisi okunamadı"))?;
         let tag = v["tag_name"].as_str().unwrap_or_default().to_string();
         if have && fs::read_to_string(&stamp).is_ok_and(|s| s == tag) { return fs::write(&stamp, &tag).map_err(|e| e.to_string()); }
-        let a = v["assets"].as_array().and_then(|a| a.iter().find(|a| a["name"].as_str().is_some_and(|n| n.ends_with(".chromium.zip")))).ok_or("Reklam engelleyicinin dosyası bulunamadı")?;
+        let a = v["assets"].as_array().and_then(|a| a.iter().find(|a| a["name"].as_str().is_some_and(|n| n.ends_with(".chromium.zip")))).ok_or(tr("Reklam engelleyicinin dosyası bulunamadı"))?;
         let (url, hash) = (a["browser_download_url"].as_str().unwrap_or_default(), a["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).unwrap_or_default().to_string());
-        if !url.starts_with("https://github.com/uBlockOrigin/uBOL-home/releases/download/") || hash.len() != 64 { return Err("Reklam engelleyicinin kaynağı doğrulanamadı".into()); }
+        if !url.starts_with("https://github.com/uBlockOrigin/uBOL-home/releases/download/") || hash.len() != 64 { return Err(tr("Reklam engelleyicinin kaynağı doğrulanamadı").into()); }
         let zip = curl(&["--max-time", "120", url])?;
-        if sha256(&zip) != hash { return Err("İndirilen reklam engelleyici doğrulanamadı, kurulmadı".into()); }
+        if sha256(&zip) != hash { return Err(tr("İndirilen reklam engelleyici doğrulanamadı, kurulmadı").into()); }
         let text = |e: std::io::Error| e.to_string();
         let (file, new) = (base().join("ubol.zip"), base().join("ubol-new"));
         let _ = fs::remove_dir_all(&new);
@@ -720,7 +721,7 @@ fn fetch_blocker(app: &AppHandle) -> Result<(), String> {
         let tar = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into()) + r"\System32\tar.exe";
         let ok = Command::new(tar).arg("-xf").arg(&file).arg("-C").arg(&new).creation_flags(0x0800_0000).status().map_err(text)?.success();
         let _ = fs::remove_file(&file);
-        if !ok || !new.join("manifest.json").is_file() { return Err("Reklam engelleyici açılamadı".into()); }
+        if !ok || !new.join("manifest.json").is_file() { return Err(tr("Reklam engelleyici açılamadı").into()); }
         if dir.is_dir() { fs::remove_dir_all(&dir).map_err(text)?; }
         fs::rename(&new, &dir).and_then(|_| fs::write(&stamp, &tag)).map_err(text)
     };

@@ -4,12 +4,12 @@ window.LOOK = (function () {
   const KEY = 'ties-look', root = document.documentElement;
   // name, then [from, to, text on top] for dark and for light
   const ACCENTS = {
-    ice: ['Buz', ['#CFE6FF', '#2F62FF', '#020A1E'], ['#0B4FD6', '#0A2A80', '#FFFFFF']],
-    ocean: ['Okyanus', ['#6E9BFF', '#2230D8', '#02061C'], ['#2A3FD0', '#141E7A', '#FFFFFF']],
-    glacier: ['Buzul', ['#9DF7E5', '#0C8CA0', '#02140F'], ['#0A7568', '#064650', '#FFFFFF']],
-    red: ['Kırmızı', ['#FF5660', '#8E0A1E', '#160003'], ['#C8142A', '#6E0614', '#FFFFFF']],
-    amber: ['Kehribar', ['#FFC36A', '#C2490F', '#1C1003'], ['#9C4A06', '#5E2A03', '#FFFFFF']],
-    mono: ['Monokrom', ['#FFFFFF', '#5C6068', '#000000'], ['#000000', '#7A7F88', '#FFFFFF']]
+    ice: [T('Buz'), ['#CFE6FF', '#2F62FF', '#020A1E'], ['#0B4FD6', '#0A2A80', '#FFFFFF']],
+    ocean: [T('Okyanus'), ['#6E9BFF', '#2230D8', '#02061C'], ['#2A3FD0', '#141E7A', '#FFFFFF']],
+    glacier: [T('Buzul'), ['#9DF7E5', '#0C8CA0', '#02140F'], ['#0A7568', '#064650', '#FFFFFF']],
+    red: [T('Kırmızı'), ['#FF5660', '#8E0A1E', '#160003'], ['#C8142A', '#6E0614', '#FFFFFF']],
+    amber: [T('Kehribar'), ['#FFC36A', '#C2490F', '#1C1003'], ['#9C4A06', '#5E2A03', '#FFFFFF']],
+    mono: [T('Monokrom'), ['#FFFFFF', '#5C6068', '#000000'], ['#000000', '#7A7F88', '#FFFFFF']]
   };
   const DEFAULTS = { style: 'basic', mode: 'dark', accent: 'ice', custom: '#7C9CFF', arcade: 'sepia', ground: 'black',
     nav: 'side', radius: 3, scale: 100, density: 'normal', effect: 'circle', speed: 'normal', own: null };

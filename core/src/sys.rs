@@ -1,4 +1,5 @@
 //! Reading and writing one setting. `Real` talks to Windows; tests use a fake.
+use crate::lang::tr;
 use crate::{ffi, nvidia, power, startup};
 use serde::{Deserialize, Serialize};
 use std::io::ErrorKind;
@@ -48,7 +49,7 @@ pub struct Real { pub sandbox: Option<String> }
 const DX: &str = r"Software\Microsoft\DirectX\UserGpuPreferences";
 const DX_NAME: &str = "DirectXUserGlobalSettings";
 const LAYERS: &str = r"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers";
-pub(crate) fn err(e: std::io::Error) -> String { if e.kind() == ErrorKind::PermissionDenied { "Yönetici izni gerekiyor".into() } else { e.to_string() } }
+pub(crate) fn err(e: std::io::Error) -> String { if e.kind() == ErrorKind::PermissionDenied { tr("Yönetici izni gerekiyor").into() } else { e.to_string() } }
 
 impl Real {
     pub(crate) fn key(&self, hive: Hive, path: &str) -> (RegKey, String) {
@@ -136,8 +137,8 @@ impl Sys for Real {
             Place::AppLayer { exe, flag } => if self.get::<String>(Hive::User, LAYERS, exe)?.is_some_and(|s| s.split_whitespace().any(|w| w == flag)) { Val::Num(1) } else { Val::Absent },
             Place::MouseAccel => { let mut m = [0i32; 3]; spi(3, 0, m.as_mut_ptr().cast(), false)?; Val::Mouse(m) }
             Place::StickyKeys => { let mut s = [8u32, 0]; spi(0x3A, 8, s.as_mut_ptr().cast(), false)?; Val::Num(s[1]) }
-            Place::PowerPlan => Val::Text(ffi::active_plan().ok_or("Güç planı okunamadı")?.to_string()),
-            Place::Power { sub, setting, plugged } => self.power(&power::active().ok_or("Güç planı okunamadı")?, sub, setting, plugged)?,
+            Place::PowerPlan => Val::Text(ffi::active_plan().ok_or(tr("Güç planı okunamadı"))?.to_string()),
+            Place::Power { sub, setting, plugged } => self.power(&power::active().ok_or(tr("Güç planı okunamadı"))?, sub, setting, plugged)?,
             Place::Nvidia { exe, id } => self.nvidia(exe, &[id])?[0].map_or(Val::Absent, Val::Num),
             Place::Boot(id) => Val::Num(startup::read(self, id)? as u32),
         })
@@ -161,8 +162,8 @@ impl Sys for Real {
             (Place::MouseAccel, Val::Mouse(m)) => { let mut m = *m; spi(4, 0, m.as_mut_ptr().cast(), true) }
             (Place::StickyKeys, Val::Num(n)) => { let mut s = [8u32, *n]; spi(0x3B, 8, s.as_mut_ptr().cast(), true) }
             (Place::PowerPlan, Val::Text(id)) => {
-                let g = ffi::Guid::parse(id).ok_or("Geçersiz güç planı")?;
-                if unsafe { ffi::PowerSetActiveScheme(std::ptr::null_mut(), &g) } == 0 { Ok(()) } else { Err("Güç planı değiştirilemedi".into()) }
+                let g = ffi::Guid::parse(id).ok_or(tr("Geçersiz güç planı"))?;
+                if unsafe { ffi::PowerSetActiveScheme(std::ptr::null_mut(), &g) } == 0 { Ok(()) } else { Err(tr("Güç planı değiştirilemedi").into()) }
             }
             // A setting this processor does not have: nothing to write.
             (Place::Power { .. }, Val::Absent) => Ok(()),
@@ -170,7 +171,7 @@ impl Sys for Real {
             (Place::Power { sub, setting, plugged }, Val::Power { plan, value }) => power::write(plan, sub, setting, plugged, *value),
             (Place::Nvidia { exe, id }, Val::Num(_) | Val::Absent) => nvidia::write(self.nvidia_file().as_deref(), exe, id, if let Val::Num(n) = v { Some(*n) } else { None }),
             (Place::Boot(id), Val::Num(n)) => startup::write(self, id, *n != 0),
-            _ => Err("Kayıtlı değer bu ayara uymuyor".into()),
+            _ => Err(tr("Kayıtlı değer bu ayara uymuyor").into()),
         }
     }
     fn plan_exists(&self, id: &str) -> bool { ffi::Guid::parse(id).is_some_and(|g| ffi::plan_name(&g).is_some()) }

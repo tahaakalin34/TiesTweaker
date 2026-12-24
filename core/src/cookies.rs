@@ -1,6 +1,7 @@
 //! Sign-ins from another browser, only after the user said yes and picked that browser. Firefox and its relatives keep cookies in an
 //! ordinary database, like Edge and Chrome read it when they import from Firefox. Edge, Chrome and others built on Chromium lock theirs to
 //! themselves (App-Bound Encryption). That lock is respected: from those nothing is read, the user signs in once instead.
+use crate::lang::tr;
 use serde::Serialize;
 use std::{ffi::{c_char, c_int, c_void, CStr, CString}, fs, path::{Path, PathBuf}};
 
@@ -36,14 +37,14 @@ fn database(dir: &Path) -> Option<PathBuf> {
 }
 /// Cookies of our sites from a browser that allows it. `scratch`: a folder of ours; the copy made there is gone when this returns.
 pub fn read(browser: &str, roaming: &Path, scratch: &Path) -> Result<Vec<Cookie>, String> {
-    let dir = FIREFOX.iter().find(|f| f.0 == browser).ok_or("Bu tarayıcı oturumlarını başka programlara vermiyor")?.1;
-    let from = database(&roaming.join(dir)).ok_or("Bu tarayıcıda profil bulunamadı")?;
+    let dir = FIREFOX.iter().find(|f| f.0 == browser).ok_or(tr("Bu tarayıcı oturumlarını başka programlara vermiyor"))?.1;
+    let from = database(&roaming.join(dir)).ok_or(tr("Bu tarayıcıda profil bulunamadı"))?;
     struct Gone(PathBuf); impl Drop for Gone { fn drop(&mut self) { let _ = fs::remove_dir_all(&self.0); } }
     let tmp = Gone(scratch.join("import")); // the original is in use while that browser runs
     let _ = fs::remove_dir_all(&tmp.0);
     fs::create_dir_all(&tmp.0).map_err(|e| e.to_string())?;
     let file = tmp.0.join("cookies.sqlite");
-    fs::copy(&from, &file).map_err(|_| "Tarayıcının dosyası okunamadı, tarayıcıyı kapatıp tekrar dene")?;
+    fs::copy(&from, &file).map_err(|_| tr("Tarayıcının dosyası okunamadı, tarayıcıyı kapatıp tekrar dene"))?;
     let wal = PathBuf::from(format!("{}-wal", from.display()));
     if wal.is_file() { fs::copy(&wal, tmp.0.join("cookies.sqlite-wal")).map_err(|e| e.to_string())?; }
     let r = query(&file);
@@ -68,16 +69,16 @@ fn open(file: &Path) -> Result<Db, String> {
     let (name, mut db) = (CString::new(file.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?, std::ptr::null_mut());
     let r = unsafe { sqlite3_open_v2(name.as_ptr(), &mut db, 2 | 4, std::ptr::null()) }; // read and write: it is our own copy, and its journal has to be taken in
     let db = Db(db);
-    if r == 0 { Ok(db) } else { Err("Tarayıcının çerez dosyası açılamadı".into()) }
+    if r == 0 { Ok(db) } else { Err(tr("Tarayıcının çerez dosyası açılamadı").into()) }
 }
 /// Runs one statement and hands every row to `row`.
 fn run(db: &Db, sql: &str, mut row: impl FnMut(&dyn Fn(c_int) -> String, &dyn Fn(c_int) -> i64)) -> Result<(), String> {
     let (sql, mut st) = (CString::new(sql).map_err(|e| e.to_string())?, std::ptr::null_mut());
     unsafe {
-        if sqlite3_prepare_v2(db.0, sql.as_ptr(), -1, &mut st, std::ptr::null_mut()) != 0 { return Err("Tarayıcının çerez dosyası tanınmadı".into()); }
+        if sqlite3_prepare_v2(db.0, sql.as_ptr(), -1, &mut st, std::ptr::null_mut()) != 0 { return Err(tr("Tarayıcının çerez dosyası tanınmadı").into()); }
         let end = loop { match sqlite3_step(st) { 100 => row(&|i| { let p = sqlite3_column_text(st, i); if p.is_null() { String::new() } else { CStr::from_ptr(p).to_string_lossy().into_owned() } }, &|i| sqlite3_column_int64(st, i)), r => break r } };
         sqlite3_finalize(st);
-        if end == 101 { Ok(()) } else { Err("Tarayıcının çerez dosyası okunamadı".into()) }
+        if end == 101 { Ok(()) } else { Err(tr("Tarayıcının çerez dosyası okunamadı").into()) }
     }
 }
 fn query(file: &Path) -> Result<Vec<Cookie>, String> {

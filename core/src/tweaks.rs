@@ -1,5 +1,6 @@
 //! The switches, and the journal that makes every one of them reversible.
 //! Order is always: read the old value, save it to the journal, write, read back. No journal, no change.
+use crate::lang::{tf, tr};
 use crate::{power::PROCESSOR, sys::{Hive, Place, Sys, Val}};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -117,10 +118,11 @@ pub static DIALS: &[Dial] = &[
 ];
 pub fn dial(id: &str) -> Option<&'static Dial> { let name = id.split('@').next()?; DIALS.iter().find(|d| d.id == name && d.nvidia.is_some() == id.contains('@')) }
 impl Dial {
+    pub fn named(&self) -> Vec<(u32, &'static str)> { self.choices.iter().map(|c| (c.0, tr(c.1))).collect() }
     pub fn takes(&self, v: u32) -> bool { self.choices.iter().any(|c| c.0 == v) || self.range.is_some_and(|(a, b)| (a..=b).contains(&v)) }
     fn label(&self, v: u32) -> String {
         let name = self.choices.iter().find(|c| c.0 == v).map(|c| c.1);
-        match self.id { "cool" => format!("en çok {},{} GHz", v / 1000, v % 1000 / 100), "nv_fps" => format!("{v} FPS"), _ => name.map_or(v.to_string(), String::from) }
+        match self.id { "cool" => tf(tr("en çok {0} GHz"), &[&crate::lang::point(format!("{}.{}", v / 1000, v % 1000 / 100))]), "nv_fps" => format!("{v} FPS"), _ => name.map_or(v.to_string(), |n| tr(n).into()) }
     }
 }
 /// `cool=3500`, the way a game profile notes a dial.
@@ -162,12 +164,12 @@ fn of(t: &Tweak) -> Vec<Op> {
     t.ops.iter().filter(|o| !naps || !matches!(o.place, Place::Power { sub: PROCESSOR, .. })).copied().collect()
 }
 pub fn title(id: &str) -> String {
-    if let Some(item) = id.strip_prefix(BOOT) { return format!("Açılış programı: {}", item.splitn(3, ':').nth(2).unwrap_or(item).split('|').next().unwrap_or(item).trim_end_matches(".lnk")); }
-    if let Some((d, v)) = held(id) { return format!("{}, {}", d.title, d.label(v)); }
-    if let Some(d) = dial(id) { return match id.split_once('@') { Some((_, exe)) => format!("{}: NVIDIA {}", exe.rsplit('\\').next().unwrap_or(exe), d.title), None => d.title.into() }; }
+    if let Some(item) = id.strip_prefix(BOOT) { return tf("Açılış programı: {0}", &[&(item.splitn(3, ':').nth(2).unwrap_or(item).split('|').next().unwrap_or(item).trim_end_matches(".lnk"))]); }
+    if let Some((d, v)) = held(id) { return format!("{}, {}", tr(d.title), d.label(v)); }
+    if let Some(d) = dial(id) { return match id.split_once('@') { Some((_, exe)) => format!("{}: NVIDIA {}", exe.rsplit('\\').next().unwrap_or(exe), tr(d.title)), None => tr(d.title).into() }; }
     match id.split_once('@') {
-        Some((g, exe)) => format!("{}: {}", exe.rsplit('\\').next().unwrap_or(exe), GAME_CATALOG.iter().find(|t| t.id == g).map_or("eski ayar", |t| t.title)),
-        None => find(id).map_or("Eski ayar", |t| t.title).into(),
+        Some((g, exe)) => format!("{}: {}", exe.rsplit('\\').next().unwrap_or(exe), GAME_CATALOG.iter().find(|t| t.id == g).map_or(tr("eski ayar"), |t| tr(t.title))),
+        None => find(id).map_or(tr("Eski ayar"), |t| t.title).into(),
     }
 }
 
@@ -185,21 +187,21 @@ pub struct Entry { pub id: u64, pub tweak: String, pub on: bool, pub at: u64, pu
 pub fn nvidia_dials(sys: &crate::sys::Real, exe: &str) -> Result<Vec<DialView>, String> {
     let list: Vec<(&Dial, u32)> = DIALS.iter().filter_map(|d| Some((d, d.nvidia?))).collect();
     let now = sys.nvidia(exe, &list.iter().map(|x| x.1).collect::<Vec<_>>())?;
-    Ok(list.iter().zip(now).map(|((d, _), value)| DialView { id: format!("{}@{exe}", d.id), title: d.title, what: d.what, cost: d.cost, choices: d.choices, range: d.range, value }).collect())
+    Ok(list.iter().zip(now).map(|((d, _), value)| DialView { id: format!("{}@{exe}", d.id), title: tr(d.title), what: tr(d.what), cost: tr(d.cost), choices: d.named(), range: d.range, value }).collect())
 }
 /// `Serin mod: en çok 3,5 GHz`, for receipts and comparisons.
-pub fn dial_text(v: &DialView) -> Option<String> { let d = dial(&v.id)?; Some(format!("{}{}: {}", if d.nvidia.is_some() { "NVIDIA " } else { "" }, d.title, d.label(v.value?))) }
+pub fn dial_text(v: &DialView) -> Option<String> { let d = dial(&v.id)?; Some(format!("{}{}: {}", if d.nvidia.is_some() { "NVIDIA " } else { "" }, tr(d.title), d.label(v.value?))) }
 
 impl Entry {
     /// What a dial was turned to, for the journal.
     pub fn detail(&self) -> Option<String> {
         let d = dial(&self.tweak)?;
-        Some(match self.after.first()? { Val::Num(v) | Val::Power { value: v @ 1.., .. } => d.label(*v), _ => "sınır yok".into() }).map(|s| if self.on { s } else { "varsayılan".into() })
+        Some(match self.after.first()? { Val::Num(v) | Val::Power { value: v @ 1.., .. } => d.label(*v), _ => tr("sınır yok").into() }).map(|s| if self.on { s } else { tr("varsayılan").into() })
     }
 }
 
 #[derive(Serialize)]
-pub struct DialView { pub id: String, title: &'static str, what: &'static str, cost: &'static str, choices: &'static [(u32, &'static str)], range: Option<(u32, u32)>, pub value: Option<u32> }
+pub struct DialView { pub id: String, title: &'static str, what: &'static str, cost: &'static str, choices: Vec<(u32, &'static str)>, range: Option<(u32, u32)>, pub value: Option<u32> }
 
 #[derive(Serialize)]
 pub struct View {
@@ -213,12 +215,12 @@ impl<S: Sys> Engine<S> {
     // ---------- journal ----------
     pub fn entries(&self) -> Result<Vec<Entry>, String> {
         match std::fs::read(&self.journal) {
-            Ok(b) => serde_json::from_slice(&b).map_err(|_| "Tamirci Günlüğü bozuk. Geri alma garanti edilemediği için değişiklik yapılmıyor.".into()),
+            Ok(b) => serde_json::from_slice(&b).map_err(|_| tr("Tamirci Günlüğü bozuk. Geri alma garanti edilemediği için değişiklik yapılmıyor.").into()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(vec![]),
-            Err(e) => Err(format!("Günlük okunamadı: {e}")),
+            Err(e) => Err(tf("Günlük okunamadı: {0}", &[&e])),
         }
     }
-    fn save(&self, list: &[Entry]) -> Result<(), String> { crate::write_json(&self.journal, list).map_err(|e| format!("Günlüğe yazılamadı: {e}")) }
+    fn save(&self, list: &[Entry]) -> Result<(), String> { crate::write_json(&self.journal, list).map_err(|e| tf("Günlüğe yazılamadı: {0}", &[&e])) }
 
     // ---------- state ----------
     fn read_all(&self, ops: &[Op]) -> Result<Vec<Val>, String> { ops.iter().map(|o| self.sys.read(o.place)).collect() }
@@ -228,23 +230,23 @@ impl<S: Sys> Engine<S> {
     }
     /// Always the live Windows value, never what we remember doing.
     pub fn state(&self, t: &Tweak) -> Result<bool, String> { let o = of(t); Ok(Self::is_on(&o, &self.read_all(&o)?)) }
-    pub fn state_of(&self, id: &str) -> Result<bool, String> { let o = ops(id).ok_or("Böyle bir ayar yok")?; Ok(Self::is_on(&o, &self.read_all(&o)?)) }
+    pub fn state_of(&self, id: &str) -> Result<bool, String> { let o = ops(id).ok_or(tr("Böyle bir ayar yok"))?; Ok(Self::is_on(&o, &self.read_all(&o)?)) }
 
     pub fn list(&self) -> Vec<View> {
         CATALOG.iter().map(|t| {
             let st = self.state(t);
             let missing = t.id == "power_plan" && st != Ok(true) && !self.sys.plan_exists(HIGH_PERFORMANCE);
             let none = t.id == "power_fine" && self.read_all(&of(t)).is_ok_and(|v| v.iter().all(|v| *v == Val::Absent));
-            View { id: t.id, shelf: t.shelf, kind: t.kind, title: t.title, what: t.what, cost: t.cost, admin: t.admin, restart: t.restart, anticheat: t.anticheat,
+            View { id: t.id, shelf: t.shelf, kind: tr(t.kind), title: tr(t.title), what: tr(t.what), cost: tr(t.cost), admin: t.admin, restart: t.restart, anticheat: t.anticheat,
                 on: if missing || none { None } else { st.as_ref().ok().copied() },
-                problem: if missing { Some("Bu bilgisayarda böyle bir plan yok.".into()) } else if none { Some("Bu bilgisayarda bu güç ayarları yok.".into()) } else { st.err() } }
+                problem: if missing { Some(tr("Bu bilgisayarda böyle bir plan yok.").into()) } else if none { Some(tr("Bu bilgisayarda bu güç ayarları yok.").into()) } else { st.err() } }
         }).collect()
     }
 
     // ---------- change ----------
     pub fn set(&self, id: &str, on: bool) -> Result<(), String> { self.change(id, on, None) }
     fn change(&self, id: &str, on: bool, session: Option<&str>) -> Result<(), String> {
-        let t = &ops(id).ok_or("Böyle bir ayar yok")?[..];
+        let t = &ops(id).ok_or(tr("Böyle bir ayar yok"))?[..];
         let before = self.read_all(t)?;
         if Self::is_on(t, &before) == on { return Ok(()); }
         let after: Vec<Val> = t.iter().zip(&before).map(|(o, v)| if on { o.on } else { o.off }.value(v)).collect();
@@ -252,17 +254,17 @@ impl<S: Sys> Engine<S> {
     }
     /// One dial as it stands. The same number everywhere, or None.
     pub fn dial_value(&self, id: &str) -> Result<Option<u32>, String> {
-        let now = self.read_all(&ops(id).filter(|_| dial(id).is_some()).ok_or("Böyle bir ayar yok")?)?;
+        let now = self.read_all(&ops(id).filter(|_| dial(id).is_some()).ok_or(tr("Böyle bir ayar yok"))?)?;
         Ok(now.iter().find_map(|v| match v { Val::Num(n) => Some(*n), Val::Power { value, .. } => Some(*value), _ => None }).filter(|n| id.contains('@') || *n != 0))
     }
-    pub fn dial_view(&self, id: &str) -> Option<DialView> { let d = dial(id)?; Some(DialView { id: id.into(), title: d.title, what: d.what, cost: d.cost, choices: d.choices, range: d.range, value: self.dial_value(id).ok()? }) }
+    pub fn dial_view(&self, id: &str) -> Option<DialView> { let d = dial(id)?; Some(DialView { id: id.into(), title: tr(d.title), what: tr(d.what), cost: tr(d.cost), choices: d.named(), range: d.range, value: self.dial_value(id).ok()? }) }
     pub fn turn(&self, id: &str, to: Option<u32>) -> Result<(), String> { self.turn_for(id, to, None) }
     fn turn_for(&self, id: &str, to: Option<u32>, session: Option<&str>) -> Result<(), String> {
-        let (d, t) = (dial(id).ok_or("Böyle bir ayar yok")?, ops(id).ok_or("Böyle bir ayar yok")?);
-        if to.is_some_and(|v| !d.takes(v)) { return Err("Bu değer kullanılamaz".into()); }
+        let (d, t) = (dial(id).ok_or(tr("Böyle bir ayar yok"))?, ops(id).ok_or(tr("Böyle bir ayar yok"))?);
+        if to.is_some_and(|v| !d.takes(v)) { return Err(tr("Bu değer kullanılamaz").into()); }
         let before = self.read_all(&t)?;
         let after: Vec<Val> = before.iter().map(|v| match v { Val::Power { .. } => Target::Power(to.unwrap_or(0)).value(v), _ if d.nvidia.is_none() => Val::Absent, _ => to.map_or(Val::Absent, Val::Num) }).collect();
-        if d.nvidia.is_none() && after.iter().all(|v| *v == Val::Absent) { return Err("Bu bilgisayarda işlemci hızı sınırlanamıyor".into()); }
+        if d.nvidia.is_none() && after.iter().all(|v| *v == Val::Absent) { return Err(tr("Bu bilgisayarda işlemci hızı sınırlanamıyor").into()); }
         if before == after { return Ok(()); }
         self.commit(id, &t, to.is_some(), before, after, session)
     }
@@ -293,18 +295,18 @@ impl<S: Sys> Engine<S> {
         done
     }
     fn write_all(&self, t: &[Op], vals: &[Val]) -> Result<(), String> {
-        if vals.len() != t.len() { return Err("Günlük kaydı bu sürüme uymuyor".into()); }
+        if vals.len() != t.len() { return Err(tr("Günlük kaydı bu sürüme uymuyor").into()); }
         for (o, v) in t.iter().zip(vals) { if self.sys.read_like(o.place, v)? != *v { self.sys.write(o.place, v)?; } }
-        if self.read_like(t, vals)? == vals { Ok(()) } else { Err("Windows ayarı kabul etmedi, eski hâline döndürüldü".into()) }
+        if self.read_like(t, vals)? == vals { Ok(()) } else { Err(tr("Windows ayarı kabul etmedi, eski hâline döndürüldü").into()) }
     }
 
     pub fn undo(&self, entry: u64) -> Result<(), String> {
         let mut log = self.entries()?;
-        let e = log.iter().find(|e| e.id == entry).cloned().ok_or("Kayıt bulunamadı")?;
-        if e.status != Status::Applied { return Err("Bu kayıt zaten geri alınmış".into()); }
-        if log.iter().any(|x| x.id > entry && x.tweak == e.tweak && x.status == Status::Applied) { return Err("Önce bu ayarın daha yeni değişikliğini geri al".into()); }
-        let t = &ops(&e.tweak).ok_or("Bu ayar artık yok")?[..];
-        if self.read_like(t, &e.after)? != e.after { return Err("Bu ayar bizden sonra başka bir yerden değiştirilmiş, üstüne yazmadım".into()); }
+        let e = log.iter().find(|e| e.id == entry).cloned().ok_or(tr("Kayıt bulunamadı"))?;
+        if e.status != Status::Applied { return Err(tr("Bu kayıt zaten geri alınmış").into()); }
+        if log.iter().any(|x| x.id > entry && x.tweak == e.tweak && x.status == Status::Applied) { return Err(tr("Önce bu ayarın daha yeni değişikliğini geri al").into()); }
+        let t = &ops(&e.tweak).ok_or(tr("Bu ayar artık yok"))?[..];
+        if self.read_like(t, &e.after)? != e.after { return Err(tr("Bu ayar bizden sonra başka bir yerden değiştirilmiş, üstüne yazmadım").into()); }
         if let Err(x) = self.write_all(t, &e.before) { let _ = self.write_all(t, &e.after); return Err(x); }
         log.iter_mut().find(|x| x.id == entry).unwrap().status = Status::Undone;
         self.save(&log)

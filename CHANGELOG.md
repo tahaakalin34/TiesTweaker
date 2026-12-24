@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0
+- **Six languages:** Turkish, English, German, Spanish, French and Italian. The app follows Windows, or pick one in the first tour or under Settings > General.
+- **Gentler sounds:** quieter, deeper and shorter. On by default, Settings > General > Soften the sounds.
+- Console and overlay sounds are now off until you turn them on.
+- The project page has its own pictures in English and in Turkish.
+
+**Türkçe:** Uygulama artık altı dilde. Ayarlar > Genel bölümünden seçilir. Sesler yumuşadı, konsol ve overlay sesleri sen açana kadar kapalı.
+
 ## 0.9.3
 First public release.
 - Settings > Hakkında links to the source code, new versions and bug reports.

@@ -1,4 +1,5 @@
 //! Every program in the Start menu, desktop or Store, through the one folder Windows keeps for them.
+use ties_core::lang::tr;
 use serde::{Deserialize, Serialize};
 use windows::{core::{w, Interface, HSTRING}, Win32::{Foundation::SIZE, Graphics::Gdi::*, System::Com::*, UI::Shell::*}};
 
@@ -12,7 +13,7 @@ fn sta<T: Send>(f: impl FnOnce() -> windows::core::Result<T> + Send) -> Result<T
         let r = f();
         if ok { CoUninitialize(); }
         r
-    }).join()).map_err(|_| "Uygulama listesi okunamadı".to_string())?.map_err(|e| e.message())
+    }).join()).map_err(|_| tr("Uygulama listesi okunamadı").to_string())?.map_err(|e| e.message())
 }
 unsafe fn text(i: &IShellItem, kind: SIGDN) -> Option<String> {
     let p = i.GetDisplayName(kind).ok()?;
@@ -98,7 +99,7 @@ pub fn picture(what: &str) -> Option<String> {
 /// Starts a program from the list, exactly as a click in the Start menu would.
 #[tauri::command(async)]
 pub fn launch_app(id: String) -> Result<(), String> {
-    if !list_apps()?.iter().any(|p| p.id == id) { return Err("Bu uygulama artık yüklü değil".into()); }
+    if !list_apps()?.iter().any(|p| p.id == id) { return Err(tr("Bu uygulama artık yüklü değil").into()); }
     crate::host::start(&format!(r"shell:AppsFolder\{id}"), "", "")
 }
 

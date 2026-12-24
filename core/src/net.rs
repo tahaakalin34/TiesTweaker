@@ -1,5 +1,6 @@
 //! Lag finder: is the delay between you and the modem, or beyond it? Only sends small echo requests; the load test
 //! downloads and uploads through Cloudflare's public speed server and says so first.
+use crate::lang::{tf, tr};
 use crate::procs::{self, Paths};
 use serde::Serialize;
 use std::{collections::{HashMap, HashSet}, net::{Ipv4Addr, TcpStream, ToSocketAddrs}, os::windows::process::CommandExt, path::Path, process::Command, sync::atomic::{AtomicBool, Ordering}, time::{Duration, Instant}};
@@ -128,7 +129,7 @@ pub fn load(up: bool, quick: bool, scratch: &Path, tick: Tick) -> Result<Load, S
     });
     let _ = std::fs::remove_file(&file);
     let (bytes, mbps) = speed(&sent);
-    if bytes < 50_000.0 { return Err("Hız sunucusuna ulaşılamadı".into()); }
+    if bytes < 50_000.0 { return Err(tr("Hız sunucusuna ulaşılamadı").into()); }
     Ok(Load { mbps, used_mb: bytes / 1e6, ping })
 }
 /// What curl says about one transfer that began `at`: (bytes, first byte, last byte).
@@ -153,7 +154,7 @@ pub fn regions() -> Vec<Region> {
         let mut t: Vec<f64> = (0..5).filter_map(|_| { let t = Instant::now(); TcpStream::connect_timeout(&at, Duration::from_millis(1500)).ok()?; Some(t.elapsed().as_secs_f64() * 1000.0) }).collect();
         t.sort_by(f64::total_cmp);
         t.first().copied()
-    }))).collect::<Vec<_>>().into_iter().map(|(name, j)| Region { name, ms: j.join().ok().flatten() }).collect());
+    }))).collect::<Vec<_>>().into_iter().map(|(name, j)| Region { name: tr(name), ms: j.join().ok().flatten() }).collect());
     out.sort_by(|a, b| a.ms.unwrap_or(1e9).total_cmp(&b.ms.unwrap_or(1e9)));
     out
 }
@@ -206,7 +207,7 @@ impl SteadyWifi {
     pub fn start() -> Result<Self, String> {
         unsafe {
             let (mut ver, mut h) = (0, std::ptr::null_mut());
-            if WlanOpenHandle(2, std::ptr::null(), &mut ver, &mut h) != 0 { return Err("Wi-Fi hizmeti yok".into()); }
+            if WlanOpenHandle(2, std::ptr::null(), &mut ver, &mut h) != 0 { return Err(tr("Wi-Fi hizmeti yok").into()); }
             let mut list = std::ptr::null_mut();
             let found = (WlanEnumInterfaces(h, std::ptr::null(), &mut list) == 0 && !list.is_null()).then(|| {
                 let l = &*list;
@@ -214,9 +215,9 @@ impl SteadyWifi {
                 WlanFreeMemory(list.cast());
                 id
             }).flatten();
-            let Some(id) = found else { WlanCloseHandle(h, std::ptr::null()); return Err("Bağlı bir Wi-Fi yok".into()) };
+            let Some(id) = found else { WlanCloseHandle(h, std::ptr::null()); return Err(tr("Bağlı bir Wi-Fi yok").into()) };
             let me = SteadyWifi { h, id };
-            match me.set(false) { 0 => Ok(me), 5 => Err("Windows bu ayara izin vermedi".into()), e => Err(format!("Wi-Fi sürücüsü kabul etmedi ({e})")) }
+            match me.set(false) { 0 => Ok(me), 5 => Err(tr("Windows bu ayara izin vermedi").into()), e => Err(tf("Wi-Fi sürücüsü kabul etmedi ({0})", &[&e])) }
         }
     }
     unsafe fn set(&self, normal: bool) -> u32 {
@@ -236,21 +237,21 @@ pub fn verdict(wifi: bool, home: Option<&Line>, out: &Line, load: Option<&Line>)
     let mut say = |level, title: &str, detail: String, how: &str| v.push(Tip { level, title: title.into(), detail, how: how.into() });
     let pct = |l: &Line| 100.0 * l.lost as f64 / l.sent.max(1) as f64;
     let ms = |x: f64| format!("{x:.0} ms");
-    if out.lost == out.sent { say("fix", "İnternete ulaşılamıyor", "Hiçbir ping cevabı gelmedi.".into(), "Modemi ve kabloyu kontrol et. VPN ya da güvenlik duvarı pingi engelliyor olabilir."); return v; }
+    if out.lost == out.sent { say("fix", tr("İnternete ulaşılamıyor"), tr("Hiçbir ping cevabı gelmedi.").into(), tr("Modemi ve kabloyu kontrol et. VPN ya da güvenlik duvarı pingi engelliyor olabilir.")); return v; }
     let home_bad = home.is_some_and(|h| h.jitter > 5.0 || h.median > 10.0 || pct(h) >= 2.0);
     if let Some(h) = home.filter(|_| home_bad) {
-        say("fix", "Sorun evin içinde", format!("Modemle arandaki ping {}, oynama {}, kayıp %{:.0}. Olması gereken 1-3 ms.", ms(h.median), ms(h.jitter), pct(h)),
-            if wifi { "En kesin çözüm kablo. Olmuyorsa modeme yaklaş, 5 GHz ya da 6 GHz ağa geç, Sabit Wi-Fi'yi aç." } else { "Kabloyu ve modemin portunu değiştirip dene." });
+        say("fix", tr("Sorun evin içinde"), tf("Modemle arandaki ping {0}, oynama {1}, kayıp %{2}. Olması gereken 1-3 ms.", &[&(ms(h.median)), &(ms(h.jitter)), &format_args!("{:.0}", pct(h))]),
+            if wifi { tr("En kesin çözüm kablo. Olmuyorsa modeme yaklaş, 5 GHz ya da 6 GHz ağa geç, Sabit Wi-Fi'yi aç.") } else { tr("Kabloyu ve modemin portunu değiştirip dene.") });
     }
-    if pct(out) >= 2.0 && !home_bad { say("fix", "Paket kaybı var", format!("Giden her 100 paketten {:.0} tanesi kayboluyor, modeme kadar sorun yok.", pct(out)), "Kayıp hattın dışarısında. Bu ölçümü saatiyle birlikte internet sağlayıcına ilet."); }
-    if out.jitter > 8.0 && !home_bad { say("look", "Ping oynak", format!("Cevap süresi {} oynuyor. Karakterlerin ışınlanır gibi görünmesinin sebebi budur.", ms(out.jitter)), "Aşağıdan indirme yapan programlara bak, akşam ve gündüz ayrı ölç."); }
+    if pct(out) >= 2.0 && !home_bad { say("fix", tr("Paket kaybı var"), tf("Giden her 100 paketten {0} tanesi kayboluyor, modeme kadar sorun yok.", &[&format_args!("{:.0}", pct(out))]), tr("Kayıp hattın dışarısında. Bu ölçümü saatiyle birlikte internet sağlayıcına ilet.")); }
+    if out.jitter > 8.0 && !home_bad { say("look", tr("Ping oynak"), tf("Cevap süresi {0} oynuyor. Karakterlerin ışınlanır gibi görünmesinin sebebi budur.", &[&(ms(out.jitter))]), tr("Aşağıdan indirme yapan programlara bak, akşam ve gündüz ayrı ölç.")); }
     if let Some(l) = load {
         let grow = l.median - out.median;
-        if grow > 30.0 { say(if grow > 80.0 { "fix" } else { "look" }, "Hat dolunca ping fırlıyor", format!("Boşta {}, biri indirme yaparken {}.", ms(out.median), ms(l.median)), "Modemin ayarında SQM ya da QoS varsa aç ve hızı hattının %90'ına ayarla. Yoksa oyun sırasında indirmeleri durdur."); }
-        else { say("ok", "Hat dolu olsa da ping sabit", format!("Yük altında yalnızca {} artıyor.", ms(grow.max(0.0))), ""); }
+        if grow > 30.0 { say(if grow > 80.0 { "fix" } else { "look" }, tr("Hat dolunca ping fırlıyor"), tf("Boşta {0}, biri indirme yaparken {1}.", &[&(ms(out.median)), &(ms(l.median))]), tr("Modemin ayarında SQM ya da QoS varsa aç ve hızı hattının %90'ına ayarla. Yoksa oyun sırasında indirmeleri durdur.")); }
+        else { say("ok", tr("Hat dolu olsa da ping sabit"), tf("Yük altında yalnızca {0} artıyor.", &[&(ms(grow.max(0.0)))]), ""); }
     }
-    if wifi && !home_bad { say("look", "Wi-Fi kullanıyorsun", "Şu an iyi görünüyor, ama Wi-Fi arada bir başka ağları arar ve o an ping sıçrar.".into(), "Sabit Wi-Fi'yi aç. Kablo yine de en iyisi."); }
-    if !home_bad && pct(out) < 2.0 && out.jitter <= 8.0 { say("ok", "Bağlantın oyun için uygun", format!("Ping {}, oynama {}, kayıp %{:.0}. Oyunda ping yine de yüksekse sebep sunucunun uzaklığıdır.", ms(out.median), ms(out.jitter), pct(out)), ""); }
+    if wifi && !home_bad { say("look", tr("Wi-Fi kullanıyorsun"), tr("Şu an iyi görünüyor, ama Wi-Fi arada bir başka ağları arar ve o an ping sıçrar.").into(), tr("Sabit Wi-Fi'yi aç. Kablo yine de en iyisi.")); }
+    if !home_bad && pct(out) < 2.0 && out.jitter <= 8.0 { say("ok", tr("Bağlantın oyun için uygun"), tf("Ping {0}, oynama {1}, kayıp %{2}. Oyunda ping yine de yüksekse sebep sunucunun uzaklığıdır.", &[&(ms(out.median)), &(ms(out.jitter)), &format_args!("{:.0}", pct(out))]), ""); }
     v
 }
 

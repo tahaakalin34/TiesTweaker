@@ -12,13 +12,13 @@
     const b = (act, text, main) => `<button type="button" class="btn${main ? ' btn--primary' : ''}" data-a="${act}">${text}</button>`;
 
     function question() {
-      page('Müzik ve yayınlar girişli açılsın mı?', `<p>Daha iyi bir deneyim için, kullandığın tarayıcıdaki Spotify, YouTube, Kick ve Twitch oturumlarını (çerezlerini) Ties Tweaker'ın kendi tarayıcısına getirebiliriz. Çalma listelerin, aboneliklerin ve takip ettiğin yayıncılar hazır gelir.</p>
-        <ul class="vows"><li>Yalnızca müzik ve yayın sitelerine bakarız. YouTube, Google hesabıyla çalıştığı için o da gelir.</li><li>Şifrelerine ve geçmişine dokunmayız, hiçbir şey bilgisayarından çıkmaz.</li><li>İstediğin an Ayarlar &gt; Tarayıcı bölümünden silersin.</li></ul>`, b('no', 'Hayır') + b('yes', 'İzin ver', true));
+      page(T('Müzik ve yayınlar girişli açılsın mı?'), `<p>${T`Daha iyi bir deneyim için, kullandığın tarayıcıdaki Spotify, YouTube, Kick ve Twitch oturumlarını (çerezlerini) Ties Tweaker'ın kendi tarayıcısına getirebiliriz. Çalma listelerin, aboneliklerin ve takip ettiğin yayıncılar hazır gelir.`}</p>
+        <ul class="vows"><li>${T`Yalnızca müzik ve yayın sitelerine bakarız. YouTube, Google hesabıyla çalıştığı için o da gelir.`}</li><li>${T`Şifrelerine ve geçmişine dokunmayız, hiçbir şey bilgisayarından çıkmaz.`}</li><li>${T`İstediğin an Ayarlar &gt; Tarayıcı bölümünden silersin.`}</li></ul>`, b('no', T('Hayır')) + b('yes', T('İzin ver'), true));
     }
     async function which() {
       const a = await AL.invoke('accounts');
       if (!a.browsers.length) return list(a, '');
-      page('Hangi tarayıcıdan?', `<div class="brs">${a.browsers.map(x => `<button type="button" data-b="${esc(x.name)}">${AL.face(x.name)}<span><b>${esc(x.name)}</b><small>${x.copy ? 'Oturumların kopyalanır' : 'Her siteye bir kez giriş yaparsın'}</small></span></button>`).join('')}</div>${a.browsers.some(x => !x.copy) ? '<p class="fine">Edge ve Chrome gibi tarayıcılar oturumlarını şifreleyip kendilerine kilitler. O kilidi kırmaya çalışmayız.</p>' : ''}`, b('no', 'Vazgeç'));
+      page(T('Hangi tarayıcıdan?'), `<div class="brs">${a.browsers.map(x => `<button type="button" data-b="${esc(x.name)}">${AL.face(x.name)}<span><b>${esc(x.name)}</b><small>${x.copy ? T('Oturumların kopyalanır') : T('Her siteye bir kez giriş yaparsın')}</small></span></button>`).join('')}</div>${a.browsers.some(x => !x.copy) ? `<p class="fine">${T`Edge ve Chrome gibi tarayıcılar oturumlarını şifreleyip kendilerine kilitler. O kilidi kırmaya çalışmayız.`}</p>` : ''}`, b('no', T('Vazgeç')));
     }
     async function take(name) {
       picked = name; $$('button', d).forEach(x => { x.disabled = true; }); const x = $(`[data-b="${CSS.escape(name)}"]`, d); x.setAttribute('aria-busy', 'true');
@@ -26,10 +26,10 @@
       try { const a = await AL.invoke('accounts_from', { browser: name }); list(a, copy ? 'copy' : 'login'); }
       catch (e) { await which(); $('.bar', d).insertAdjacentHTML('beforebegin', `<p class="msg msg--bad" role="alert">${esc(e)}</p>`); }
     }
-    const rows = a => a.services.map(s => `<li>${AL.logo(s.name)}<b>${esc(s.name)}</b>${s.signed ? '<span class="in">Giriş yapıldı</span>' : `<button type="button" class="btn btn--sm" data-login="${esc(s.name)}">Giriş yap</button>`}</li>`).join('');
+    const rows = a => a.services.map(s => `<li>${AL.logo(s.name)}<b>${esc(s.name)}</b>${s.signed ? `<span class="in">${T`Giriş yapıldı`}</span>` : `<button type="button" class="btn btn--sm" data-login="${esc(s.name)}">${T`Giriş yap`}</button>`}</li>`).join('');
     function list(a, how) {
       const n = a.services.filter(s => s.signed).length;
-      page('Hesapların', `<p>${how === 'copy' ? (n ? `${esc(picked)} tarayıcısından ${n} oturum geldi. Eksik olana bir kez giriş yapman yeterli.` : `${esc(picked)} tarayıcısında bu sitelerde açık bir oturum yok. Bir kez giriş yaparsan hep açık kalır.`) : `Sitenin kendi sayfası açılır, şifreni biz görmeyiz. Bir kez giriş yaptığın hesap burada açık kalır.`}</p><ul class="accs">${rows(a)}</ul>`, b('done', 'Bitti', true));
+      page(T('Hesapların'), `<p>${how === 'copy' ? (n ? T`${esc(picked)} tarayıcısından ${n} oturum geldi. Eksik olana bir kez giriş yapman yeterli.` : T`${esc(picked)} tarayıcısında bu sitelerde açık bir oturum yok. Bir kez giriş yaparsan hep açık kalır.`) : T`Sitenin kendi sayfası açılır, şifreni biz görmeyiz. Bir kez giriş yaptığın hesap burada açık kalır.`}</p><ul class="accs">${rows(a)}</ul>`, b('done', T('Bitti'), true));
       let all = a, last = rows(a);
       clearInterval(timer); timer = setInterval(async () => { all = await AL.invoke('accounts').catch(() => all); const now = rows(all), ul = $('.accs', d); if (ul && now !== last) { ul.innerHTML = last = now; } }, 2000);
       d.logins = name => all.services.find(s => s.name === name);

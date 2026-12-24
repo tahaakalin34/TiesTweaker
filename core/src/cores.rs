@@ -1,4 +1,5 @@
 //! Things held only while a game is open: which cores it may use, and a finer Windows clock. Both end with the game or with us.
+use crate::lang::tr;
 use crate::{ffi, hw, scan};
 use std::{collections::HashMap, sync::OnceLock};
 use windows_sys::Win32::{Foundation::CloseHandle, System::{SystemInformation::*, Threading::*}};
@@ -63,13 +64,13 @@ pub fn choice() -> Option<(usize, usize)> { (!chosen().is_empty()).then(|| (chos
 /// Tells Windows which cores the program should prefer. Nothing inside the program changes, and it forgets when it closes.
 pub fn apply(pid: u32, on: bool) -> Result<(), String> {
     let ids: &[u32] = if on { chosen() } else { &[] };
-    if on && ids.is_empty() { return Err("Bu işlemcide çekirdeklerin hepsi aynı".into()); }
+    if on && ids.is_empty() { return Err(tr("Bu işlemcide çekirdeklerin hepsi aynı").into()); }
     unsafe {
         let h = OpenProcess(PROCESS_SET_LIMITED_INFORMATION, 0, pid);
-        if h.is_null() { return Err("Oyun buna izin vermedi".into()); }
+        if h.is_null() { return Err(tr("Oyun buna izin vermedi").into()); }
         let ok = SetProcessDefaultCpuSets(h, if ids.is_empty() { std::ptr::null() } else { ids.as_ptr() }, ids.len() as u32) != 0;
         CloseHandle(h);
-        if ok { Ok(()) } else { Err("Windows çekirdek seçimini kabul etmedi".into()) }
+        if ok { Ok(()) } else { Err(tr("Windows çekirdek seçimini kabul etmedi").into()) }
     }
 }
 /// Windows' fine counter, the one PresentMon writes next to every frame.

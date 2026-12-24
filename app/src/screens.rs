@@ -1,6 +1,7 @@
 //! The other windows: console mode, the overlay over a game, and the small corner display.
+use ties_core::lang::tr;
 use crate::{borderless, lock, App, Prefs};
-use std::{sync::{atomic::{AtomicIsize, Ordering::Relaxed}, Mutex}, time::{Duration, Instant}};
+use std::{sync::{atomic::{AtomicBool, AtomicIsize, Ordering::Relaxed}, Mutex}, time::{Duration, Instant}};
 use tauri::{window::Color, AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsIconic, IsWindow, IsWindowVisible, SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW};
 
@@ -42,7 +43,7 @@ pub fn console(app: &AppHandle) -> Option<WebviewWindow> { app.get_webview_windo
 #[tauri::command(async)]
 pub fn console_open(app: AppHandle) -> Result<(), String> {
     if let Some(w) = console(&app) { let _ = w.unminimize(); let _ = w.show(); return w.set_focus().map_err(|e| e.to_string()); }
-    let mut b = build(&app, "console", "console.html", "Ties Tweaker Konsol").background_color(Color(0, 0, 0, 255));
+    let mut b = build(&app, "console", "console.html", tr("Ties Tweaker Konsol")).background_color(Color(0, 0, 0, 255));
     if crate::quiet() { return b.inner_size(1280.0, 720.0).position(FAR, 0.0).focused(false).skip_taskbar(true).build().map(|_| ()).map_err(|e| e.to_string()); }
     // Opens on the screen the main window is on.
     if let Some(p) = app.get_window("main").and_then(|w| { let s = w.scale_factor().ok()?; Some(w.outer_position().ok()?.to_logical::<f64>(s)) }) { b = b.position(p.x, p.y); }
@@ -87,8 +88,15 @@ fn place(app: &AppHandle, w: &tauri::Window) {
     if let Some(v) = app.get_webview("overlay") { let _ = v.set_focus(); }
     let _ = app.emit_to("overlay", "enter", borderless::exclusive());
 }
+/// The overlay's page starts again in another language while nobody asked for the overlay.
+static UNASKED: AtomicBool = AtomicBool::new(false);
+/// Our other pages start again to speak the new language. The main one does so itself.
+pub fn speak(app: &AppHandle) {
+    if app.get_window("overlay").is_some_and(|w| !w.is_visible().unwrap_or(false)) { UNASKED.store(true, Relaxed); }
+    for l in ["console", "overlay", "hud", "webbar", "popbar"] { if let Some(w) = app.get_webview(l) { let _ = w.eval("location.reload()"); } }
+}
 #[tauri::command(async)]
-pub fn overlay_ready(app: AppHandle) { if let Some(w) = app.get_window("overlay") { place(&app, &w); } }
+pub fn overlay_ready(app: AppHandle) { if UNASKED.swap(false, Relaxed) { return; } if let Some(w) = app.get_window("overlay") { place(&app, &w); } }
 #[tauri::command(async)]
 pub fn overlay_close(app: AppHandle, keep_focus: bool) {
     let before = BEFORE.load(Relaxed) as windows_sys::Win32::Foundation::HWND;
@@ -121,7 +129,7 @@ fn corner(w: &WebviewWindow, near: windows_sys::Win32::Foundation::HWND) {
     let _ = w.set_position(PhysicalPosition::new(m.right - width - 16, m.top + 16));
 }
 fn small(app: &AppHandle, near: windows_sys::Win32::Foundation::HWND) {
-    let Ok(w) = build(app, "hud", "overlay.html#hud", "Ties Gösterge").transparent(true).background_color(Color(0, 0, 0, 0)).shadow(false).always_on_top(true).skip_taskbar(true).focusable(false).focused(false).resizable(false).inner_size(460.0, 84.0).build() else { return };
+    let Ok(w) = build(app, "hud", "overlay.html#hud", tr("Ties Gösterge")).transparent(true).background_color(Color(0, 0, 0, 0)).shadow(false).always_on_top(true).skip_taskbar(true).focusable(false).focused(false).resizable(false).inner_size(460.0, 84.0).build() else { return };
     let _ = w.set_ignore_cursor_events(true);
     corner(&w, near);
 }
@@ -132,7 +140,7 @@ static SLIP: Mutex<Option<u64>> = Mutex::new(None);
 pub fn receipt(app: &AppHandle, id: u64) {
     *lock(&SLIP) = Some(id);
     if app.get_webview_window("receipt").is_some() { let _ = app.emit_to("receipt", "next", id); return; }
-    let b = build(app, "receipt", "receipt.html", "Ties Seans Fişi").transparent(true).background_color(Color(0, 0, 0, 0)).shadow(false).always_on_top(true).skip_taskbar(true).focused(false).resizable(false).inner_size(380.0, 640.0);
+    let b = build(app, "receipt", "receipt.html", tr("Ties Seans Fişi")).transparent(true).background_color(Color(0, 0, 0, 0)).shadow(false).always_on_top(true).skip_taskbar(true).focused(false).resizable(false).inner_size(380.0, 640.0);
     let _ = if crate::quiet() { b.position(FAR, 0.0) } else { b }.build();
 }
 /// Called twice: first for the number, then with the height the drawn receipt needs.

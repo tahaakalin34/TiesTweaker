@@ -1,4 +1,5 @@
 //! Small desktop chores: tray icon, one copy at a time, file picker, opening a folder.
+use ties_core::lang::tr;
 use std::{ffi::c_void, os::windows::ffi::OsStrExt, path::Path, ptr::{null, null_mut}};
 use tauri::{menu::{Menu, MenuItem}, tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}, AppHandle};
 
@@ -46,7 +47,7 @@ pub fn listen(app: AppHandle) {
 }
 
 pub fn pick_exe() -> Option<String> {
-    let (filter, title, mut file) = (wide("Oyun (*.exe)\0*.exe\0"), wide("Oyunun exe dosyasını seç"), [0u16; 1024]);
+    let (filter, title, mut file) = (wide("Oyun (*.exe)\0*.exe\0"), wide(tr("Oyunun exe dosyasını seç")), [0u16; 1024]);
     const EXPLORER: u32 = 0x80000; const MUST_EXIST: u32 = 0x1800; const KEEP_DIR: u32 = 0x8; const NO_READONLY: u32 = 0x4;
     let mut o = OpenFile {
         size: 152, owner: unsafe { FindWindowW(null(), wide("Ties Tweaker").as_ptr()) }, instance: null_mut(), filter: filter.as_ptr(), custom: null_mut(), max_custom: 0, filter_index: 1,
@@ -60,16 +61,16 @@ pub fn pick_exe() -> Option<String> {
 
 fn shell(verb: &str, what: &std::ffi::OsStr) -> Result<(), String> {
     let p: Vec<u16> = what.encode_wide().chain([0]).collect();
-    if unsafe { ShellExecuteW(null_mut(), wide(verb).as_ptr(), p.as_ptr(), null(), null(), 1) } > 32 { Ok(()) } else { Err("Açılamadı ya da izin verilmedi".into()) }
+    if unsafe { ShellExecuteW(null_mut(), wide(verb).as_ptr(), p.as_ptr(), null(), null(), 1) } > 32 { Ok(()) } else { Err(tr("Açılamadı ya da izin verilmedi").into()) }
 }
 /// Starts a game or a program the way a double click would. `target` comes from our own lists, never from a page.
 pub fn start(target: &str, args: &str, dir: &str) -> Result<(), String> {
     let (t, a, d) = (wide(target), wide(args), wide(dir));
-    if unsafe { ShellExecuteW(null_mut(), wide("open").as_ptr(), t.as_ptr(), a.as_ptr(), if dir.is_empty() { null() } else { d.as_ptr() }, 1) } > 32 { Ok(()) } else { Err("Açılamadı ya da izin verilmedi".into()) }
+    if unsafe { ShellExecuteW(null_mut(), wide("open").as_ptr(), t.as_ptr(), a.as_ptr(), if dir.is_empty() { null() } else { d.as_ptr() }, 1) } > 32 { Ok(()) } else { Err(tr("Açılamadı ya da izin verilmedi").into()) }
 }
 /// Shows a file in its folder, selected.
 pub fn reveal(file: &str) -> Result<(), String> {
-    if !Path::new(file).is_file() { return Err("Dosya yerinde yok, taşınmış ya da silinmiş".into()); }
+    if !Path::new(file).is_file() { return Err(tr("Dosya yerinde yok, taşınmış ya da silinmiş").into()); }
     start("explorer.exe", &format!("/select,\"{file}\""), "")
 }
 /// Moves a file to the recycle bin.
@@ -77,12 +78,12 @@ pub fn recycle(file: &str) -> Result<(), String> {
     use windows::{core::PCWSTR, Win32::UI::Shell::*};
     let from: Vec<u16> = file.encode_utf16().chain([0, 0]).collect();
     let mut o = SHFILEOPSTRUCTW { wFunc: FO_DELETE, pFrom: PCWSTR(from.as_ptr()), fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI).0 as u16, ..Default::default() };
-    if unsafe { SHFileOperationW(&mut o) } == 0 && !Path::new(file).exists() { Ok(()) } else { Err("Dosya silinemedi, başka bir program kullanıyor olabilir".into()) }
+    if unsafe { SHFileOperationW(&mut o) } == 0 && !Path::new(file).exists() { Ok(()) } else { Err(tr("Dosya silinemedi, başka bir program kullanıyor olabilir").into()) }
 }
 /// Puts a file on the clipboard, the way Explorer does.
 pub fn copy_file(file: &str) -> Result<(), String> {
     use windows::Win32::{Foundation::HANDLE, System::{DataExchange::*, Memory::*, Ole::CF_HDROP}, UI::Shell::DROPFILES};
-    if !Path::new(file).is_file() { return Err("Dosya yerinde yok, taşınmış ya da silinmiş".into()); }
+    if !Path::new(file).is_file() { return Err(tr("Dosya yerinde yok, taşınmış ya da silinmiş").into()); }
     let names: Vec<u16> = file.encode_utf16().chain([0, 0]).collect();
     unsafe {
         let head = size_of::<DROPFILES>();
@@ -91,7 +92,7 @@ pub fn copy_file(file: &str) -> Result<(), String> {
         (p as *mut DROPFILES).write_unaligned(DROPFILES { pFiles: head as u32, fWide: true.into(), ..Default::default() });
         std::ptr::copy_nonoverlapping(names.as_ptr() as *const u8, p.add(head), names.len() * 2);
         let _ = GlobalUnlock(m);
-        OpenClipboard(None).map_err(|_| "Pano meşgul, tekrar dene")?;
+        OpenClipboard(None).map_err(|_| tr("Pano meşgul, tekrar dene"))?;
         let done = EmptyClipboard().and_then(|_| SetClipboardData(CF_HDROP.0 as u32, Some(HANDLE(m.0))));
         let _ = CloseClipboard();
         done.map(|_| ()).map_err(|e| e.message())
@@ -106,8 +107,14 @@ pub fn open_page(url: &'static str) -> Result<(), String> { shell("open", url.as
 
 /// The tray has its own entry for console mode, so this always means the desktop window, also when a console was left behind.
 fn show(app: &AppHandle) { let a = app.clone(); std::thread::spawn(move || crate::screens::to_desktop(&a)); }
+fn menu<M: tauri::Manager<tauri::Wry>>(app: &M) -> tauri::Result<Menu<tauri::Wry>> {
+    let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
+    Menu::with_items(app, &[&item("open", tr("Ties Tweaker'ı aç"))?, &item("console", tr("Konsol modu"))?, &item("quit", tr("Çık"))?])
+}
+/// After the language changed.
+pub fn tray_words(app: &AppHandle) { if let (Some(t), Ok(m)) = (app.tray_by_id("main"), menu(app)) { let _ = t.set_menu(Some(m)); } }
 pub fn tray(app: &tauri::App) -> tauri::Result<()> {
-    let menu = Menu::with_items(app, &[&MenuItem::with_id(app, "open", "Ties Tweaker'ı aç", true, None::<&str>)?, &MenuItem::with_id(app, "console", "Konsol modu", true, None::<&str>)?, &MenuItem::with_id(app, "quit", "Çık", true, None::<&str>)?])?;
+    let menu = menu(app)?;
     let mut t = TrayIconBuilder::with_id("main").tooltip("Ties Tweaker").menu(&menu).show_menu_on_left_click(false)
         .on_menu_event(|app, e| match e.id().as_ref() { "quit" => app.exit(0), "console" => { let a = app.clone(); std::thread::spawn(move || crate::screens::console_open(a)); } _ => show(app) })
         .on_tray_icon_event(|t, e| if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e { show(t.app_handle()) });

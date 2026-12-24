@@ -1,5 +1,6 @@
 //! Seans Fişi and Düşüş Alarmı. One record per time a game was open, and a comparison of the newest with the ones before it.
 //! The alarm can tell what changed in between; it cannot prove which change is to blame, and never says so.
+use crate::lang::{tf, tr};
 use crate::{frames::{median, Sum}, games::Game, procs, proof::Run, ram, scan};
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, HashMap}, path::{Path, PathBuf}};
@@ -112,6 +113,8 @@ pub struct Alarm {
 struct Point<'a> { id: u64, at: u64, fps: f64, low: f64, ctx: Option<&'a Context>, hogs: &'a [Hog], temp: Option<f64> }
 
 const BEFORE: usize = 3;
+/// Stored titles are Turkish, so everything is compared in Turkish and put into the language of now at the end.
+// lang:off
 fn changes(old: &Context, new: &Context) -> Vec<Change> {
     let mut out = vec![];
     let mut add = |what: &str, a: &Option<String>, b: &Option<String>| if let (Some(a), Some(b)) = (a, b) { if a != b { out.push(Change { what: what.into(), from: a.clone(), to: b.clone() }); } };
@@ -132,8 +135,9 @@ fn changes(old: &Context, new: &Context) -> Vec<Change> {
     let more: Vec<Change> = new.tweaks.iter().filter(|t| !old.tweaks.contains(t) && !said(t)).map(|t| (t, "kapalı", "açık")).chain(old.tweaks.iter().filter(|t| !new.tweaks.contains(t) && !said(t)).map(|t| (t, "açık", "kapalı")))
         .map(|(t, a, b)| Change { what: t.clone(), from: a.into(), to: b.into() }).collect();
     out.extend(more);
-    out
+    out.into_iter().map(|c| Change { what: crate::lang::stored(&c.what), from: crate::lang::stored(&c.from), to: crate::lang::stored(&c.to) }).collect()
 }
+// lang:on
 
 /// `limit`: percent below usual that counts as a drop. When sessions differ a lot from each other anyway, it takes more than that.
 fn check(game: &str, measured: bool, mut all: Vec<Point>, limit: f64) -> Option<Alarm> {
@@ -158,12 +162,12 @@ fn check(game: &str, measured: bool, mut all: Vec<Point>, limit: f64) -> Option<
     let temps: Vec<f64> = before.iter().filter_map(|p| p.temp).collect();
     if let (Some(t), true) = (last.temp, !temps.is_empty()) {
         let m = median(&temps);
-        if t >= 80.0 && t - m >= 6.0 { what.push(Change { what: "Ekran kartı daha sıcak".into(), from: format!("{m:.0} °C"), to: format!("{t:.0} °C") }); }
+        if t >= 80.0 && t - m >= 6.0 { what.push(Change { what: tr("Ekran kartı daha sıcak").into(), from: format!("{m:.0} °C"), to: format!("{t:.0} °C") }); }
     }
     let heavy = |h: &&Hog| h.cpu >= 2.0 || h.mb >= 700.0;
     if before.iter().any(|p| !p.hogs.is_empty()) {
         for h in last.hogs.iter().filter(heavy).filter(|h| !before.iter().any(|p| p.hogs.iter().any(|x| x.name.eq_ignore_ascii_case(&h.name)))).take(3) {
-            what.push(Change { what: format!("Arkada {} açıktı", h.name.strip_suffix(".exe").unwrap_or(&h.name)), from: String::new(), to: if h.cpu >= 1.0 { format!("işlemcinin %{:.0} kadarı", h.cpu) } else { format!("{:.0} MB", h.mb) } });
+            what.push(Change { what: tf("Arkada {0} açıktı", &[&(h.name.strip_suffix(".exe").unwrap_or(&h.name))]), from: String::new(), to: if h.cpu >= 1.0 { tf("işlemcinin %{0} kadarı", &[&format_args!("{:.0}", h.cpu)]) } else { format!("{:.0} MB", h.mb) } });
         }
     }
     let pct = |now: f64, was: f64| 100.0 * (now / was - 1.0);
@@ -184,7 +188,7 @@ const KEEP: usize = 600;
 impl Book {
     pub fn load(file: &Path) -> Result<Book, String> {
         match std::fs::read(file) {
-            Ok(b) => serde_json::from_slice(&b).map_err(|_| "Seans geçmişi bozuk".into()),
+            Ok(b) => serde_json::from_slice(&b).map_err(|_| tr("Seans geçmişi bozuk").into()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Book::default()),
             Err(e) => Err(e.to_string()),
         }

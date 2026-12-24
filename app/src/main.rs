@@ -26,6 +26,7 @@ mod tools;
 mod trials;
 mod watch;
 
+use ties_core::lang::{self, tf, tr};
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, HashMap}, path::PathBuf, sync::{Mutex, MutexGuard}, time::Instant};
 use tauri::{Manager, State};
@@ -62,7 +63,7 @@ pub struct Prefs {
     /// Frameless full screen for games: "ask" until the user has answered, then "all" or "off".
     pub borderless: String,
     pub overlay: bool, pub overlay_key: String, pub pad_overlay: bool, pub hud: bool,
-    pub console_key: String, pub console_start: bool, pub console_back: bool, pub sounds: bool, pub volume: u32,
+    pub console_key: String, pub console_start: bool, pub console_back: bool, pub console_sounds: bool, pub gentle: bool, pub volume: u32,
     /// Id of the installed music program, or "web:" and an address for the built-in browser. Empty = not chosen.
     pub music: String, pub pins: Vec<apps::Pin>, pub block_ads: bool,
     /// Shortcuts for whatever is playing: what they do -> keys. Empty = that one is off.
@@ -87,16 +88,18 @@ pub struct Prefs {
     pub mix: BTreeMap<String, u32>,
     /// The name shown on themes shared with the community.
     pub nick: String,
+    /// auto (what Windows speaks) or the code of a language in `lang/`.
+    pub lang: String,
     /// The community server, if not the usual one.
     pub cloud: String,
 }
 impl Default for Prefs { fn default() -> Self { Prefs {
     auto_games: true, interval: 3, skip_on_battery: false, close_to_tray: false, close_list: vec![], reopen: true, auto_empty: false, empty_at: 90, steady_wifi: false, borderless: "ask".into(),
-    overlay: true, overlay_key: "ctrl+alt+o".into(), pad_overlay: true, hud: false, console_key: "ctrl+alt+k".into(), console_start: false, console_back: true, sounds: true, volume: 60,
+    overlay: true, overlay_key: "ctrl+alt+o".into(), pad_overlay: true, hud: false, console_key: "ctrl+alt+k".into(), console_start: false, console_back: true, console_sounds: false, gentle: true, volume: 60,
     music: String::new(), pins: vec![], block_ads: true, media_keys: true,
     keys: [("toggle", "p"), ("next", "right"), ("prev", "left"), ("up", "pgup"), ("down", "pgdn"), ("source", "n"), ("youtube", "f5"), ("twitch", "f6"), ("kick", "f7"), ("music", "f8")].map(|(n, k)| (n.into(), format!("ctrl+alt+{k}"))).into(),
     receipts: "off".into(), session_fps: false, alarm: false, alarm_at: 10, asked: vec![], pop_corner: "br".into(), pop_width: 480, clicks: "all".into(), browser_from: String::new(),
-    clips: false, clip_key: "ctrl+alt+f9".into(), clip_seconds: 30, clip_fps: 60, clip_height: 1080, clip_mic: false, heat: true, heat_at: 0, mix: BTreeMap::new(), nick: String::new(), cloud: String::new(),
+    clips: false, clip_key: "ctrl+alt+f9".into(), clip_seconds: 30, clip_fps: 60, clip_height: 1080, clip_mic: false, heat: true, heat_at: 0, mix: BTreeMap::new(), nick: String::new(), lang: "auto".into(), cloud: String::new(),
 } } }
 impl Prefs {
     /// Changes only what is named in `v`; several windows share this file.
@@ -104,21 +107,22 @@ impl Prefs {
         static ONE: Mutex<()> = Mutex::new(());
         let _one = lock(&ONE);
         let mut all = serde_json::to_value(Prefs::load()).map_err(|e| e.to_string())?;
-        for (k, x) in v.as_object().ok_or("Geçersiz ayar")? { if let Some(slot) = all.get_mut(k) { *slot = x.clone(); } }
-        let mut p: Prefs = serde_json::from_value(all).map_err(|_| "Geçersiz ayar")?;
+        for (k, x) in v.as_object().ok_or(tr("Geçersiz ayar"))? { if let Some(slot) = all.get_mut(k) { *slot = x.clone(); } }
+        let mut p: Prefs = serde_json::from_value(all).map_err(|_| tr("Geçersiz ayar"))?;
         (p.interval, p.empty_at, p.volume, p.alarm_at) = (p.interval.clamp(1, 30), p.empty_at.clamp(60, 98), p.volume.min(100), p.alarm_at.clamp(5, 30));
         p.pop_width = p.pop_width.clamp(240, 1280);
         p.clip_seconds = p.clip_seconds.clamp(10, 120); if p.clip_fps != 30 { p.clip_fps = 60; } if ![0, 720, 1080, 1440].contains(&p.clip_height) { p.clip_height = 1080; }
         if p.heat_at != 0 { p.heat_at = p.heat_at.clamp(60, 100); }
         p.mix.retain(|k, _| !k.is_empty() && k.len() < 100); for v in p.mix.values_mut() { *v = (*v).min(100); }
         p.cloud = cloud::address(&p.cloud).unwrap_or_default();
+        if !lang::known(&p.lang) { p.lang = "auto".into(); }
         p.nick = p.nick.trim().chars().filter(|c| !c.is_control()).take(24).collect();
-        if !["tl", "tr", "bl", "br"].contains(&p.pop_corner.as_str()) || !["off", "click", "all"].contains(&p.clicks.as_str()) || !["show", "quiet", "off"].contains(&p.receipts.as_str()) || !["ask", "all", "off"].contains(&p.borderless.as_str()) || input::parse(&p.overlay_key).is_none() || input::parse(&p.console_key).is_none() || input::parse(&p.clip_key).is_none() || p.overlay_key == p.console_key { return Err("Geçersiz ayar".into()); }
+        if !["tl", "tr", "bl", "br"].contains(&p.pop_corner.as_str()) || !["off", "click", "all"].contains(&p.clicks.as_str()) || !["show", "quiet", "off"].contains(&p.receipts.as_str()) || !["ask", "all", "off"].contains(&p.borderless.as_str()) || input::parse(&p.overlay_key).is_none() || input::parse(&p.console_key).is_none() || input::parse(&p.clip_key).is_none() || p.overlay_key == p.console_key { return Err(tr("Geçersiz ayar").into()); }
         let known = Prefs::default().keys;
         p.keys.retain(|k, _| known.contains_key(k));
-        if p.keys.values().any(|k| !k.is_empty() && input::parse(k).is_none()) { return Err("Kısayolda Ctrl, Alt ya da Shift ile bir tuş olmalı".into()); }
+        if p.keys.values().any(|k| !k.is_empty() && input::parse(k).is_none()) { return Err(tr("Kısayolda Ctrl, Alt ya da Shift ile bir tuş olmalı").into()); }
         let all: Vec<_> = p.keys.values().filter(|k| !k.is_empty()).chain([&p.overlay_key, &p.console_key]).chain(p.clips.then_some(&p.clip_key)).filter_map(|k| input::parse(k)).collect();
-        if (1..all.len()).any(|i| all[..i].contains(&all[i])) { return Err("Bu kısayol başka bir iş için kullanılıyor".into()); }
+        if (1..all.len()).any(|i| all[..i].contains(&all[i])) { return Err(tr("Bu kısayol başka bir iş için kullanılıyor").into()); }
         ties_core::write_json(&base().join("prefs.json"), &p)?;
         Ok(p)
     }
@@ -184,7 +188,7 @@ fn list_tweaks() -> Vec<View> { engine().list() }
 
 #[tauri::command(async)]
 fn set_tweak(app: State<App>, id: String, on: bool) -> Result<(), String> {
-    if tweaks::find(&id).is_none() { return Err("Böyle bir ayar yok".into()); }
+    if tweaks::find(&id).is_none() { return Err(tr("Böyle bir ayar yok").into()); }
     set_on(&app, &id, on)
 }
 /// Switches one of our settings, through the Windows prompt when it needs admin rights.
@@ -192,7 +196,7 @@ pub fn set_on(app: &App, id: &str, on: bool) -> Result<(), String> {
     let (_one, e, word) = (app.one_at_a_time(), engine(), if on { "on" } else { "off" });
     if !tweaks::needs_admin(id) { return e.set(id, on); }
     match id.strip_prefix("boot@") { Some(item) => elevate::run(&["--elevated", "boot", &ties_core::startup::to_hex(item), word], 60)?, None => elevate::run(&["--elevated", "set", id, word], 60)? }
-    if e.state_of(id)? == on { Ok(()) } else { Err("Ayar uygulanamadı".into()) }
+    if e.state_of(id)? == on { Ok(()) } else { Err(tr("Ayar uygulanamadı").into()) }
 }
 
 #[tauri::command(async)]
@@ -218,7 +222,7 @@ struct GameSwitch { id: String, title: &'static str, what: &'static str, cost: &
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct GameDetail { switches: Vec<GameSwitch>, session: Vec<View>, exes: Vec<String>, /** has an anti-cheat: its window is never touched */ guarded: bool,
-    laptop: bool, /** highest speeds to offer, in MHz */ cool: &'static [(u32, &'static str)],
+    laptop: bool, /** highest speeds to offer, in MHz */ cool: Vec<(u32, &'static str)>,
     nvidia: Vec<tweaks::DialView>, nvidia_problem: Option<String>, /** screen speed and whether G-SYNC is on */ hz: u32, vrr: bool,
     /// How many of the processor's threads the game would keep to. None = nothing to choose here.
     cores: Option<(usize, usize)> }
@@ -227,7 +231,7 @@ struct GameDetail { switches: Vec<GameSwitch>, session: Vec<View>, exes: Vec<Str
 pub fn game_known(app: &App, id: &str) -> Result<Game, String> { game(id).or_else(|e| app.games().into_iter().find(|g| g.id == id).ok_or(e)) }
 /// Games open right now: id -> process.
 pub fn games_open(app: &App) -> HashMap<String, u32> { games::running(app.games().iter()) }
-pub fn game(id: &str) -> Result<Game, String> { store().all()?.into_iter().find(|g| g.id == id).ok_or_else(|| "Oyun bulunamadı".into()) }
+pub fn game(id: &str) -> Result<Game, String> { store().all()?.into_iter().find(|g| g.id == id).ok_or_else(|| tr("Oyun bulunamadı").into()) }
 
 #[tauri::command(async)]
 fn list_games(app: State<App>) -> Result<Vec<GameView>, String> {
@@ -240,7 +244,7 @@ fn list_games(app: State<App>) -> Result<Vec<GameView>, String> {
 /// Taskbar and tray follow the theme. The page draws the picture, 64 by 64.
 #[tauri::command]
 fn set_icon(app: tauri::AppHandle, rgba: Vec<u8>) -> Result<(), String> {
-    if rgba.len() != 64 * 64 * 4 { return Err("Simge 64x64 olmalı".into()); }
+    if rgba.len() != 64 * 64 * 4 { return Err(tr("Simge 64x64 olmalı").into()); }
     let icon = tauri::image::Image::new_owned(rgba, 64, 64);
     if let Some(w) = app.get_window("main") { w.set_icon(icon.clone()).map_err(|e| e.to_string())?; }
     // There is no tray for a moment when Explorer restarts. The next theme change tries again.
@@ -260,9 +264,9 @@ fn game_detail(id: String) -> Result<GameDetail, String> {
     let (screen, real) = (ties_core::scan::displays().into_iter().find(|d| d.primary), std::path::Path::new(&g.exe).is_absolute());
     let (nvidia, nvidia_problem) = if ties_core::nvidia::present() && real { match tweaks::nvidia_dials(&e.sys, &g.exe) { Ok(v) => (v, None), Err(x) => (vec![], Some(x)) } } else { (vec![], None) };
     Ok(GameDetail {
-        laptop: ties_core::scan::laptop(), cool: tweaks::dial("cool").map_or(&[], |d| d.choices), nvidia, nvidia_problem,
+        laptop: ties_core::scan::laptop(), cool: tweaks::dial("cool").map_or(vec![], |d| d.named()), nvidia, nvidia_problem,
         hz: screen.as_ref().map_or(0, |d| d.hz), vrr: screen.is_some_and(|d| d.vrr == Some(true)), cores: ties_core::cores::choice(),
-        switches: tweaks::GAME_CATALOG.iter().map(|t| { let id = format!("{}@{}", t.id, g.exe); GameSwitch { on: e.state_of(&id).ok(), id, title: t.title, what: t.what, cost: t.cost } }).collect(),
+        switches: tweaks::GAME_CATALOG.iter().map(|t| { let id = format!("{}@{}", t.id, g.exe); GameSwitch { on: e.state_of(&id).ok(), id, title: tr(t.title), what: tr(t.what), cost: tr(t.cost) } }).collect(),
         session: e.list().into_iter().filter(|v| tweaks::session_ok(v.id)).collect(), exes, guarded: games::guarded(&g),
     })
 }
@@ -270,7 +274,7 @@ fn game_detail(id: String) -> Result<GameDetail, String> {
 #[tauri::command(async)]
 fn set_game_tweak(app: State<App>, game_id: String, id: String, on: bool) -> Result<(), String> {
     let _one = app.one_at_a_time();
-    if id.split_once('@').map(|x| x.1) != Some(game(&game_id)?.exe.as_str()) { return Err("Bu ayar bu oyuna ait değil".into()); }
+    if id.split_once('@').map(|x| x.1) != Some(game(&game_id)?.exe.as_str()) { return Err(tr("Bu ayar bu oyuna ait değil").into()); }
     engine().set(&id, on)
 }
 
@@ -278,11 +282,11 @@ fn set_game_tweak(app: State<App>, game_id: String, id: String, on: bool) -> Res
 fn set_game(app: State<App>, id: String, session: Option<BTreeMap<String, bool>>, exe: Option<String>, hidden: Option<bool>, borderless: Option<String>) -> Result<(), String> {
     let mut g = game(&id)?;
     if let Some(s) = session {
-        if let Some(bad) = s.keys().find(|k| !tweaks::session_ok(k)) { return Err(format!("Bu ayar profile konamaz: {bad}")); }
-        if s.keys().filter(|k| k.starts_with("cool=")).count() > 1 { return Err("Tek bir hız sınırı seçilebilir".into()); }
+        if let Some(bad) = s.keys().find(|k| !tweaks::session_ok(k)) { return Err(tf("Bu ayar profile konamaz: {0}", &[&bad])); }
+        if s.keys().filter(|k| k.starts_with("cool=")).count() > 1 { return Err(tr("Tek bir hız sınırı seçilebilir").into()); }
         g.session = s;
     }
-    if let Some(x) = exe { if !games::candidates(&g.name, &g.dir).contains(&x) { return Err("Bu dosya oyunun klasöründe yok".into()); } g.exe = x; }
+    if let Some(x) = exe { if !games::candidates(&g.name, &g.dir).contains(&x) { return Err(tr("Bu dosya oyunun klasöründe yok").into()); } g.exe = x; }
     if let Some(h) = hidden { g.hidden = h; }
     if let Some(b) = borderless { g.borderless = match b.as_str() { "on" => Some(true), "off" => Some(false), _ => None }; }
     store().put(g)?;
@@ -296,7 +300,7 @@ fn set_cores(app: State<App>, id: String, on: bool) -> Result<(), String> { sess
 /// Starts a game through its store, or brings it forward when it is already open.
 #[tauri::command(async)]
 fn start_game(app: State<App>, id: String) -> Result<(), String> {
-    let g = app.games().into_iter().find(|g| g.id == id).ok_or("Oyun bulunamadı")?;
+    let g = app.games().into_iter().find(|g| g.id == id).ok_or(tr("Oyun bulunamadı"))?;
     if let Some(w) = games::running([&g].into_iter()).get(&id).and_then(|p| borderless::main_window(*p)) { host::front(w as _); return Ok(()); }
     let s = games::start(&g)?;
     host::start(&s.target, &s.args, &s.dir)
@@ -305,8 +309,8 @@ fn start_game(app: State<App>, id: String) -> Result<(), String> {
 #[tauri::command(async)]
 fn add_game(exe: Option<String>) -> Result<Option<String>, String> {
     // By name only what our own search offered, anything else through Windows' own file window.
-    let Some(exe) = (match exe { Some(e) if find::offered(&e) => Some(e), Some(_) => return Err("Bu program artık yerinde değil".into()), None => host::pick_exe() }) else { return Ok(None) };
-    if tweaks::GAME_CATALOG.iter().any(|t| engine().state_of(&format!("{}@{exe}", t.id)).is_err()) { return Err("Bu dosya kullanılamıyor".into()); }
+    let Some(exe) = (match exe { Some(e) if find::offered(&e) => Some(e), Some(_) => return Err(tr("Bu program artık yerinde değil").into()), None => host::pick_exe() }) else { return Ok(None) };
+    if tweaks::GAME_CATALOG.iter().any(|t| engine().state_of(&format!("{}@{exe}", t.id)).is_err()) { return Err(tr("Bu dosya kullanılamıyor").into()); }
     if let Some(g) = store().all()?.into_iter().find(|g| g.exe.eq_ignore_ascii_case(&exe)) { return Ok(Some(g.id)); }
     let name = find::name_of(&exe);
     let id = format!("file:{}", exe.to_lowercase());
@@ -322,20 +326,22 @@ fn remove_game(app: State<App>, id: String) -> Result<(), String> {
 
 // ---------- measuring ----------
 fn runs_file() -> PathBuf { base().join("runs.json") }
+/// For the page. The file keeps the names of settings in Turkish, see `lang::stored`.
 #[tauri::command(async)]
-fn runs() -> Result<Vec<Run>, String> {
+fn runs() -> Result<Vec<Run>, String> { Ok(all_runs()?.into_iter().map(|mut r| { for t in &mut r.tweaks { *t = lang::stored(t); } r }).collect()) }
+fn all_runs() -> Result<Vec<Run>, String> {
     match std::fs::read(runs_file()) {
-        Ok(b) => serde_json::from_slice(&b).map_err(|_| "Ölçüm geçmişi bozuk".into()),
+        Ok(b) => serde_json::from_slice(&b).map_err(|_| tr("Ölçüm geçmişi bozuk").into()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(vec![]),
         Err(e) => Err(e.to_string()),
     }
 }
 #[tauri::command(async)]
 fn measure_game(h: tauri::AppHandle, app: State<App>, id: String, delay: u32, seconds: u32, note: String) -> Result<Run, String> {
-    let _one = app.measuring.try_lock().map_err(|_| "Zaten bir ölçüm sürüyor")?;
-    let mut all = runs()?; // a broken history must stop us before the recording, not after
+    let _one = app.measuring.try_lock().map_err(|_| tr("Zaten bir ölçüm sürüyor"))?;
+    let mut all = all_runs()?; // a broken history must stop us before the recording, not after
     let g = game(&id)?;
-    let pid = *games::running([&g].into_iter()).get(&id).ok_or("Oyun açık değil. Önce oyunu başlat.")?;
+    let pid = *games::running([&g].into_iter()).get(&id).ok_or(tr("Oyun açık değil. Önce oyunu başlat."))?;
     let on = sessions::tweaks_on(&g);
     let ctx = ties_core::sessions::context(&g, on.clone());
     let mut run = measure::record(pid, delay, seconds)?;
@@ -355,7 +361,7 @@ fn set_sounds(id: String, sounds: BTreeMap<String, u32>) -> Result<(), String> {
 }
 #[tauri::command(async)]
 fn delete_run(id: u64) -> Result<(), String> {
-    let mut all = runs()?;
+    let mut all = all_runs()?;
     all.retain(|r| r.id != id);
     ties_core::write_json(&runs_file(), &all)
 }
@@ -371,6 +377,9 @@ fn get_prefs() -> Settings {
 #[tauri::command(async)]
 fn set_prefs(app: tauri::AppHandle, prefs: serde_json::Value) -> Result<Prefs, String> {
     let p = Prefs::patch(prefs)?;
+    let was = lang::code();
+    lang::set(&p.lang);
+    if lang::code() != was { host::tray_words(&app); screens::speak(&app); }
     if !p.auto_games { app.state::<App>().stop_session(); }
     screens::hud(&app);
     let _ = tauri::Emitter::emit(&app, "prefs", &p);
@@ -386,7 +395,7 @@ fn set_autostart(on: bool) -> Result<(), String> {
 /// The project's own pages, opened in the user's browser.
 #[tauri::command(async)]
 fn project_page(what: String) -> Result<(), String> {
-    host::open_page(match what.as_str() { "code" => "https://github.com/tahaakalin34/TiesTweaker", "releases" => "https://github.com/tahaakalin34/TiesTweaker/releases/latest", "issues" => "https://github.com/tahaakalin34/TiesTweaker/issues", _ => return Err("Bilinmeyen sayfa".into()) })
+    host::open_page(match what.as_str() { "code" => "https://github.com/tahaakalin34/TiesTweaker", "releases" => "https://github.com/tahaakalin34/TiesTweaker/releases/latest", "issues" => "https://github.com/tahaakalin34/TiesTweaker/issues", _ => return Err(tr("Bilinmeyen sayfa").into()) })
 }
 #[tauri::command(async)]
 fn open_folder() -> Result<(), String> { std::fs::create_dir_all(base()).map_err(|e| e.to_string())?; host::open(&base()) }
@@ -397,15 +406,15 @@ pub fn elevated(args: &[String]) -> Result<(), String> {
     let boot = |id: &str| ties_core::startup::admin(id) && ties_core::startup::read(&e.sys, id).is_ok();
     match args {
         [cmd, id, on] if cmd == "set" && admin(id) && (on == "on" || on == "off") => e.set(id, on == "on"),
-        [cmd, hex, on] if cmd == "boot" && (on == "on" || on == "off") => { let id = ties_core::startup::from_hex(hex).filter(|id| boot(id)).ok_or("Geçersiz kayıt")?; e.set(&tweaks::boot_id(&id), on == "on") }
+        [cmd, hex, on] if cmd == "boot" && (on == "on" || on == "off") => { let id = ties_core::startup::from_hex(hex).filter(|id| boot(id)).ok_or(tr("Geçersiz kayıt"))?; e.set(&tweaks::boot_id(&id), on == "on") }
         [cmd, id] if cmd == "undo" => {
-            let id = id.parse().map_err(|_| "Geçersiz kayıt")?;
-            if e.entries()?.iter().any(|x| x.id == id && tweaks::needs_admin(&x.tweak)) { e.undo(id) } else { Err("Geçersiz kayıt".into()) }
+            let id = id.parse().map_err(|_| tr("Geçersiz kayıt"))?;
+            if e.entries()?.iter().any(|x| x.id == id && tweaks::needs_admin(&x.tweak)) { e.undo(id) } else { Err(tr("Geçersiz kayıt").into()) }
         }
         [cmd] if cmd == "cache" => ties_core::ram::drop_cache(),
         [cmd, how, user] if cmd == "frames" && (how == "on" || how == "off") => ties_core::access::change(user, how == "on"),
         [cmd, rest @ ..] if cmd == "measure" => measure::elevated(rest),
-        _ => Err("Geçersiz istek".into()),
+        _ => Err(tr("Geçersiz istek").into()),
     }
 }
 
@@ -415,6 +424,7 @@ fn main_ready(app: tauri::AppHandle) { if std::mem::take(&mut *lock(&app.state::
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    lang::set(&Prefs::load().lang);
     if args.first().is_some_and(|a| a == "--elevated") { std::process::exit(if elevated(&args[1..]).is_ok() { 0 } else { 1 }); }
     if !host::first_instance(sandbox().map(|s| s.0).as_deref()) { return; }
     let _ = engine().recover();
@@ -435,8 +445,9 @@ fn main() {
         .manage(driver::Drivers::default())
         .manage(browser::Web::default())
         .register_asynchronous_uri_scheme_protocol("clip", |c, r, answer| { let label = c.webview_label().to_string(); std::thread::spawn(move || answer.respond(clips::serve(&label, &r))); })
+        .register_uri_scheme_protocol("lang", |_, _| tauri::http::Response::builder().header("Content-Type", "application/json").header("Access-Control-Allow-Origin", "*").header("Cache-Control", "no-store").body(lang::page().into_bytes()).unwrap())
         // Web pages in the built-in browser live in the same program. Tauri already refuses their calls; this makes sure of it.
-        .invoke_handler(move |i| if ["main", "console", "overlay", "hud", "receipt", "webbar", "popbar"].contains(&i.message.webview_ref().label()) { handler(i) } else { i.resolver.reject("İzin yok"); true })
+        .invoke_handler(move |i| if ["main", "console", "overlay", "hud", "receipt", "webbar", "popbar"].contains(&i.message.webview_ref().label()) { handler(i) } else { i.resolver.reject(tr("İzin yok")); true })
         .setup(move |app| {
             host::tray(app)?;
             host::listen(app.handle().clone());
@@ -458,6 +469,6 @@ fn main() {
             _ => {}
         })
         .build(tauri::generate_context!())
-        .expect("pencere açılamadı")
+        .expect(tr("pencere açılamadı"))
         .run(|app, e| if let tauri::RunEvent::Exit = e { clips::leave(); care::leave(); sessions::leave(&app.state::<App>()); app.state::<App>().stop_session(); });
 }

@@ -1,7 +1,7 @@
 /* Every sound is made here, note by note: no files. Basic is soft and short, each Arcade theme has its own old chip. */
 (function () {
-  let ctx, out, on = true, clicks = 'all', volume = .6;
-  const load = p => { on = p.sounds; clicks = p.clicks; volume = p.volume / 100; if (out) out.gain.value = volume * .5; };
+  let ctx, out, on = false, gentle = true, clicks = 'all', volume = .6;
+  const load = p => { on = p.consoleSounds; gentle = p.gentle; clicks = p.clicks; volume = p.volume / 100; if (out) out.gain.value = volume * .5; };
   AL.invoke('get_prefs').then(load).catch(() => {}); AL.on('prefs', load);
   // wave, base note (Hz), scale steps
   const CHIP = { sepia: ['triangle', 262, [0, 4, 7, 12]], light: ['square', 330, [0, 4, 7, 12]], dark: ['square', 220, [0, 3, 7, 10]], larp: ['sawtooth', 147, [0, 7, 12, 15]], witch: ['triangle', 392, [0, 4, 8, 12]], modern: ['sine', 294, [0, 7, 12, 19]] };
@@ -15,6 +15,8 @@
     // The tour climbs one step at a time.
     step1: [[0, 0, .1, .3], [1, .07, .3, .32]], step2: [[1, 0, .1, .3], [2, .07, .3, .32]], step3: [[2, 0, .1, .3], [3, .07, .3, .32]]
   };
+  // Gentle: the same tunes as a muffled low hum, and the long ones cut to two notes.
+  const CALM = { open: [[0, 0, .4, .4], [1, .12, .6, .4]], close: [[1, 0, .3, .35], [0, .12, .5, .35]], launch: [[0, 0, .4, .4], [2, .15, .8, .4]], error: [[0, 0, .3, .4]], hover: [[1, 0, .04, .03]] };
   let last = 0;
   /** `sure`: asked for right now, such as trying out the volume. */
   AL.sound = (name, sure) => { if (on || sure) play(name); };
@@ -27,13 +29,13 @@
     try {
       if (!ctx) { ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = volume * .5; out.connect(ctx.destination); }
       if (ctx.state === 'suspended') ctx.resume();
-      const theme = LOOK.on.style === 'own' ? LOOK.on.own.sound : document.documentElement.dataset.theme, [wave, base, steps] = CHIP[theme] || CHIP.modern, soft = theme === 'modern', t0 = ctx.currentTime + .01;
-      for (const [s, at, len, loud] of TUNES[name] || []) {
+      const theme = LOOK.on.style === 'own' ? LOOK.on.own.sound : document.documentElement.dataset.theme, [wave, base, steps] = CHIP[theme] || CHIP.modern, soft = gentle || theme === 'modern', t0 = ctx.currentTime + .01;
+      for (const [s, at, len, loud] of (gentle && CALM[name]) || TUNES[name] || []) {
         const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
-        o.type = wave; o.frequency.value = base * 2 ** ((steps[s] + (name === 'error' ? -8 : 0)) / 12);
+        o.type = gentle ? 'sine' : wave; o.frequency.value = (gentle ? base / (base > 250 ? 2 : 1) : base) * 2 ** ((steps[s] + (name === 'error' ? -8 : 0)) / 12);
         if (!soft) o.frequency.setValueAtTime(o.frequency.value * 1.5, t0 + at), o.frequency.setValueAtTime(o.frequency.value, t0 + at + .018); // the blip of a chip
-        f.type = 'lowpass'; f.frequency.value = soft ? 2600 : wave === 'triangle' ? 9000 : 3400;
-        g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(loud * (wave === 'square' || wave === 'sawtooth' ? .3 : .8), t0 + at + (soft ? .012 : .003)); g.gain.exponentialRampToValueAtTime(.0008, t0 + at + len);
+        f.type = 'lowpass'; f.frequency.value = gentle ? 700 : soft ? 2600 : wave === 'triangle' ? 9000 : 3400;
+        g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(loud * (gentle ? .6 : wave === 'square' || wave === 'sawtooth' ? .3 : .8), t0 + at + (gentle ? .02 : soft ? .012 : .003)); g.gain.exponentialRampToValueAtTime(.0008, t0 + at + len);
         o.connect(f).connect(g).connect(out); o.start(t0 + at); o.stop(t0 + at + len + .05);
       }
     } catch (e) {} // no sound card is no reason to stop

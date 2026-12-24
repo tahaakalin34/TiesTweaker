@@ -3,11 +3,11 @@
   const { $, $$ } = AL, win = window.__TAURI__.window.getCurrentWindow();
   $$('[data-win]').forEach(b => b.addEventListener('click', () => win[b.dataset.win]()));
   const max = $('[data-win=toggleMaximize]');
-  const state = async () => { const on = await win.isMaximized(); max.classList.toggle('is-max', on); max.setAttribute('aria-label', on ? 'Önceki boyut' : 'Büyüt'); };
+  const state = async () => { const on = await win.isMaximized(); max.classList.toggle('is-max', on); max.setAttribute('aria-label', on ? T('Önceki boyut') : T('Büyüt')); };
   win.onResized(state); state();
   win.onFocusChanged(({ payload }) => document.documentElement.classList.toggle('blurred', !payload));
 
-  const live = name => { $('#tbLive').textContent = name ? `${name} açık` : ''; };
+  const live = name => { $('#tbLive').textContent = name ? T`${name} açık` : ''; };
   AL.invoke('pulse').then(p => live(p.game)).catch(() => {});
   AL.on('live', e => { live(e.on ? e.name : ''); if (e.notes.length) AL.toast(`${e.name}: ${e.notes.join('. ')}`); });
 

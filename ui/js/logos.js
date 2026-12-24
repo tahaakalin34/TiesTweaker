@@ -28,5 +28,5 @@
   };
   /** A logo tile, or null when there is none for that name. */
   AL.logo = name => { const l = LOGOS[name]; return l ? `<i class="logo" style="--b:${l[0]};--c:${l[1]}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${l[2]}"/></svg></i>` : null; };
-  AL.face = (name, attr = '') => AL.logo(name) || `<i${attr}>${name === 'Ties Tarayıcı' ? AL.mark(document.documentElement.dataset.theme) : AL.esc((name || '?')[0].toLocaleUpperCase('tr'))}</i>`;
+  AL.face = (name, attr = '') => AL.logo(name) || `<i${attr}>${name === 'Ties Tarayıcı' ? AL.mark(document.documentElement.dataset.theme) : AL.esc((name || '?')[0].toLocaleUpperCase(LANG.code))}</i>`;
 })();

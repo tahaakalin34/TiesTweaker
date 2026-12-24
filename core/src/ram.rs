@@ -1,5 +1,6 @@
 //! Smart RAM. Closing what you do not need is what really frees memory, so that comes first. Emptying is offered as an
 //! experiment: it only pushes pages out, and Windows brings back the ones still in use, so the result is measured twice.
+use crate::lang::{tf, tr};
 use crate::{ffi, procs::{self, Paths, Proc}};
 use serde::Serialize;
 use std::{collections::{HashMap, HashSet}, time::{Duration, Instant}};
@@ -42,13 +43,13 @@ fn lower_stem(name: &str) -> String { let n = name.to_lowercase(); n.strip_suffi
 /// `games`: folders of installed games, lower case and ending in a backslash.
 fn classify(name: &str, path: &str, games: &[String]) -> (Kind, &'static str) {
     let (n, p) = (lower_stem(name), path.to_lowercase());
-    if p.is_empty() { return (Kind::Locked, "Korumalı"); }
-    if let Some((_, why)) = LOCKED.iter().find(|(k, _)| n.starts_with(k)) { return (Kind::Locked, why); }
+    if p.is_empty() { return (Kind::Locked, tr("Korumalı")); }
+    if let Some((_, why)) = LOCKED.iter().find(|(k, _)| n.starts_with(k)) { return (Kind::Locked, tr(why)); }
     if p.contains(r":\windows\") { return (Kind::Locked, "Windows"); }
     // Also games no store told us about: the folders stores put games in.
     let store = [r"\steamapps\common\", r"\epic games\", r"\riot games\", r"\xboxgames\", r"\gog galaxy\games\", r"\gog games\", r"\ea games\", r"\ubisoft game launcher\games\", r"\rockstar games\", r"\battle.net\games\"].iter().any(|d| p.contains(d))
         && ![r"\launcher", r"\eosoverlay\", r"\riot client\", r"\social club\", r"\wallpaper_engine\"].iter().any(|d| p.contains(d));
-    if store || games.iter().any(|g| p.starts_with(g.as_str())) { return (Kind::Game, "Oyun"); }
+    if store || games.iter().any(|g| p.starts_with(g.as_str())) { return (Kind::Game, tr("Oyun")); }
     (Kind::App, "")
 }
 
@@ -178,13 +179,13 @@ pub fn drop_cache() -> Result<(), String> {
     const MEMORY_LISTS: u32 = 80; const PURGE_STANDBY: u32 = 4;
     unsafe {
         let mut t = std::ptr::null_mut();
-        if OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut t) == 0 { return Err("Yetki alınamadı".into()); }
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &mut t) == 0 { return Err(tr("Yetki alınamadı").into()); }
         let mut luid: LUID = std::mem::zeroed();
         LookupPrivilegeValueW(std::ptr::null(), ffi::wide("SeProfileSingleProcessPrivilege").as_ptr(), &mut luid);
         let p = TOKEN_PRIVILEGES { PrivilegeCount: 1, Privileges: [LUID_AND_ATTRIBUTES { Luid: luid, Attributes: SE_PRIVILEGE_ENABLED }] };
         AdjustTokenPrivileges(t, 0, &p, 0, std::ptr::null_mut(), std::ptr::null_mut());
         CloseHandle(t);
-        match NtSetSystemInformation(MEMORY_LISTS, &PURGE_STANDBY, 4) { 0 => Ok(()), e => Err(format!("Windows reddetti ({e:#x})")) }
+        match NtSetSystemInformation(MEMORY_LISTS, &PURGE_STANDBY, 4) { 0 => Ok(()), e => Err(tf("Windows reddetti ({0})", &[&format_args!("{:#x}", e)])) }
     }
 }
 

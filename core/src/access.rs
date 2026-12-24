@@ -1,5 +1,6 @@
 //! Reading frame times normally needs an admin prompt for every recording. Windows has a group for exactly this,
 //! "Performance Log Users": a member may record performance events but is no administrator. Joining and leaving it happens in the admin helper.
+use crate::lang::{tf, tr};
 use crate::ffi::wide;
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::{
@@ -55,16 +56,16 @@ pub fn listed(user: &str) -> bool {
 
 /// Admin side. Accepts a person's account and this one group, nothing else.
 pub fn change(user: &str, join: bool) -> Result<(), String> {
-    let bad = || "Geçersiz istek".to_string();
+    let bad = || tr("Geçersiz istek").to_string();
     if user.len() > 100 || !user.starts_with("S-1-") || !user[4..].chars().all(|c| c.is_ascii_digit() || c == '-') { return Err(bad()); }
     let sid = Sid::parse(user).ok_or_else(bad)?;
     if account(&sid).ok_or_else(bad)?.1 != SidTypeUser { return Err(bad()); }
-    let group = Sid::parse(GROUP).and_then(|g| account(&g)).ok_or("Windows grubu bulunamadı")?.0;
+    let group = Sid::parse(GROUP).and_then(|g| account(&g)).ok_or(tr("Windows grubu bulunamadı"))?.0;
     let m = LOCALGROUP_MEMBERS_INFO_0 { lgrmi0_sid: sid.0 };
     let p = (&m as *const LOCALGROUP_MEMBERS_INFO_0).cast();
     const ALREADY: u32 = 1378; const NOT_IN: u32 = 1377;
     match unsafe { if join { NetLocalGroupAddMembers(null(), wide(&group).as_ptr(), 0, p, 1) } else { NetLocalGroupDelMembers(null(), wide(&group).as_ptr(), 0, p, 1) } } {
-        0 => Ok(()), ALREADY if join => Ok(()), NOT_IN if !join => Ok(()), e => Err(format!("Windows hatası {e}")),
+        0 => Ok(()), ALREADY if join => Ok(()), NOT_IN if !join => Ok(()), e => Err(tf("Windows hatası {0}", &[&e])),
     }
 }
 

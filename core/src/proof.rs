@@ -1,4 +1,5 @@
 //! Kanıt Makinesi: turns a PresentMon recording into numbers a player understands.
+use crate::lang::tr;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -27,7 +28,7 @@ pub fn parse(csv: &str) -> Result<Run, String> {
     let mut lines = csv.trim_start_matches('\u{feff}').lines();
     let head: Vec<&str> = lines.next().unwrap_or_default().split(',').map(str::trim).collect();
     let col = |names: &[&str]| head.iter().position(|h| names.iter().any(|n| h.eq_ignore_ascii_case(n)));
-    let time = col(&["MsBetweenPresents", "FrameTime"]).ok_or("Ölçüm dosyası beklenen biçimde değil")?;
+    let time = col(&["MsBetweenPresents", "FrameTime"]).ok_or(tr("Ölçüm dosyası beklenen biçimde değil"))?;
     let (chain, gpu) = (col(&["SwapChainAddress"]), col(&["MsGPUBusy", "GPUBusy"]));
     let mut chains: std::collections::HashMap<&str, Vec<(f64, Option<f64>)>> = Default::default();
     for l in lines {
@@ -36,7 +37,7 @@ pub fn parse(csv: &str) -> Result<Run, String> {
         chains.entry(chain.and_then(|c| v.get(c)).copied().unwrap_or("")).or_default().push((ms, gpu.and_then(|g| v.get(g)?.parse().ok())));
     }
     let rows = chains.into_values().max_by_key(Vec::len).unwrap_or_default();
-    if rows.len() < 100 { return Err("Yeterli kare yakalanamadı. Ölçüm sırasında oyunun içinde ve ekranda açık olduğundan emin ol.".into()); }
+    if rows.len() < 100 { return Err(tr("Yeterli kare yakalanamadı. Ölçüm sırasında oyunun içinde ve ekranda açık olduğundan emin ol.").into()); }
     let ms: Vec<f64> = rows.iter().map(|r| r.0).collect();
     let total: f64 = ms.iter().sum();
     let mut sorted = ms.clone();
@@ -62,14 +63,14 @@ pub fn parse(csv: &str) -> Result<Run, String> {
 
 /// Only the frames that began between two readings of Windows' counter. Needs a recording made with that clock.
 pub fn between(csv: &str, from: i64, to: i64) -> Result<Run, String> {
-    let (head, body) = csv.split_once('\n').ok_or("Ölçüm dosyası boş")?;
-    let clock = head.trim_start_matches('\u{feff}').split(',').position(|h| ["cpustartqpc", "timeinqpc", "qpctime"].contains(&h.trim().to_lowercase().as_str())).ok_or("Ölçüm dosyasında saat yok")?;
+    let (head, body) = csv.split_once('\n').ok_or(tr("Ölçüm dosyası boş"))?;
+    let clock = head.trim_start_matches('\u{feff}').split(',').position(|h| ["cpustartqpc", "timeinqpc", "qpctime"].contains(&h.trim().to_lowercase().as_str())).ok_or(tr("Ölçüm dosyasında saat yok"))?;
     let inside = body.lines().filter(|l| l.split(',').nth(clock).and_then(|v| v.trim().parse::<f64>().ok()).is_some_and(|t| t >= from as f64 && t < to as f64));
     parse(&inside.fold(format!("{head}\n"), |mut s, l| { s += l; s.push('\n'); s }))
 }
 /// One recording as several equal ones, to see how much it differs from itself.
 pub fn parts(csv: &str, n: usize) -> Result<Vec<crate::trial::Mark>, String> {
-    let (head, body) = csv.split_once('\n').ok_or("Ölçüm dosyası boş")?;
+    let (head, body) = csv.split_once('\n').ok_or(tr("Ölçüm dosyası boş"))?;
     let lines: Vec<&str> = body.lines().collect();
     lines.chunks(lines.len().div_ceil(n).max(1)).map(|c| parse(&format!("{head}\n{}", c.join("\n"))).map(|r| (&r).into())).collect()
 }

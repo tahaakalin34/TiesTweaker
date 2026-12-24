@@ -1,6 +1,7 @@
 /* =========================================================
    Ties Tweaker core: helpers, pixel icons, small dialogs
    ========================================================= */
+LANG.page(document.body);
 window.AL = (function(){
   const AL = { pages: {} };
   AL.invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
@@ -19,8 +20,8 @@ window.AL = (function(){
   AL.clamp = (v,a,b) => Math.max(a, Math.min(b, v));
   AL.median = a => { if(!a.length) return 0; const s=[...a].sort((x,y)=>x-y), m=s.length>>1; return s.length%2 ? s[m] : (s[m-1]+s[m])/2; };
   AL.copy = async (text, btn) => {
-    try { await navigator.clipboard.writeText(text); if(btn){ const o=btn.textContent; btn.textContent='Kopyalandı ✓'; setTimeout(()=>btn.textContent=o,1400);} }
-    catch(e){ if(btn){ btn.textContent='Elle kopyala'; } }
+    try { await navigator.clipboard.writeText(text); if(btn){ const o=btn.textContent; btn.textContent=T('Kopyalandı ✓'); setTimeout(()=>btn.textContent=o,1400);} }
+    catch(e){ if(btn){ btn.textContent=T('Elle kopyala'); } }
   };
 
   /* ---------- 8-bit pixel icons ---------- */
@@ -70,7 +71,7 @@ window.AL = (function(){
   AL.bar = (pct, high) => AL.meter(pct, high).replace('class="meter', 'class="meter meter--all');
   /** One thin line per measurement: tall = slow, red = lost. */
   AL.ticks = (graph, max) => `<span class="ticks" aria-hidden="true">${graph.map(v => v == null ? '<i class="lost"></i>' : `<i style="--h:${AL.clamp(100 * v / max, 6, 100).toFixed(0)}%"></i>`).join('')}</span>`;
-  AL.num = (n, d = 0) => Number(n).toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  AL.num = (n, d = 0) => Number(n).toLocaleString(LANG.locale, { minimumFractionDigits: d, maximumFractionDigits: d });
   AL.mb = n => n >= 1024 ? AL.num(n / 1024, 1) + ' GB' : AL.num(n) + ' MB';
 
   /** A plain on/off switch. `on` null = cannot be read, so it cannot be changed either. */
@@ -84,7 +85,7 @@ window.AL = (function(){
     clearTimeout(hide); hide = setTimeout(() => t.classList.remove('show'), 6000);
   };
   /** Asks yes or no in the window itself. */
-  AL.ask = async (title, text, yes) => (await AL.choose(title, `<p>${AL.esc(text)}</p>`, [['', 'Vazgeç'], ['yes', yes, true]])).v === 'yes';
+  AL.ask = async (title, text, yes) => (await AL.choose(title, `<p>${AL.esc(text)}</p>`, [['', T('Vazgeç')], ['yes', yes, true]])).v === 'yes';
   /** A question with its own answers: [value, label, main one?]. Gives back { v: the answer, f: fields in the text }. */
   AL.choose = (title, html, answers) => new Promise(done => {
     const d = document.createElement('dialog'); d.className = 'ask';

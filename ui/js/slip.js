@@ -9,9 +9,9 @@
     if (!s) return AL.invoke('receipt_close');
     const alarm = d.alarms.find(a => !a.measured && a.id === id);
     model = AL.slip(s, d.list, alarm);
-    box.className = ''; box.innerHTML = AL.slipHTML(model) + '<div class="bar"><button type="button" class="btn btn--sm btn--primary" id="open">Ayrıntı</button><button type="button" class="btn btn--sm" id="save">PNG kaydet</button><button type="button" class="btn btn--sm" id="close">Kapat</button></div>';
+    box.className = ''; box.innerHTML = AL.slipHTML(model) + `<div class="bar"><button type="button" class="btn btn--sm btn--primary" id="open">${T`Ayrıntı`}</button><button type="button" class="btn btn--sm" id="save">${T`PNG kaydet`}</button><button type="button" class="btn btn--sm" id="close">${T`Kapat`}</button></div>`;
     $('#open').addEventListener('click', () => AL.invoke('receipt_open', { id })); $('#close').addEventListener('click', leave);
-    $('#save').addEventListener('click', async e => { const b = e.target; b.disabled = true; try { await AL.slipSave(model, false); b.textContent = 'Kaydedildi'; } catch (x) { b.textContent = 'Kaydedilemedi'; b.title = String(x); } wait(8); });
+    $('#save').addEventListener('click', async e => { const b = e.target; b.disabled = true; try { await AL.slipSave(model, false); b.textContent = T('Kaydedildi'); } catch (x) { b.textContent = T('Kaydedilemedi'); b.title = String(x); } wait(8); });
     await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1200))]);
     // The window is exactly as tall as the receipt, so it covers nothing else on the desktop.
     await AL.invoke('receipt_ready', { height: Math.ceil(document.body.scrollHeight) });

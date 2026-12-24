@@ -6,10 +6,10 @@
   const CATALOG = [
     ['Spotify', /^spotify( music)?$/i, 'https://open.spotify.com/', 'spotify'], ['YouTube Music', /^(youtube music|yt music|ytmdesktop).*$/i, 'https://music.youtube.com/'], ['Apple Music', /^apple music$/i, 'https://music.apple.com/'],
     ['TIDAL', /^tidal$/i, 'https://listen.tidal.com/'], ['Deezer', /^deezer( music)?$/i, 'https://www.deezer.com/'], ['SoundCloud', /^soundcloud$/i, 'https://soundcloud.com/'], ['Amazon Music', /^amazon music$/i, 'https://music.amazon.com/'],
-    ['foobar2000', /^foobar2000/i], ['MusicBee', /^musicbee$/i], ['AIMP', /^aimp$/i], ['Winamp', /^winamp$/i], ['VLC', /^vlc media player$/i], ['iTunes', /^itunes$/i], ['Medya Yürütücü', /^(medya yürütücü|media player)$/i],
+    ['foobar2000', /^foobar2000/i], ['MusicBee', /^musicbee$/i], ['AIMP', /^aimp$/i], ['Winamp', /^winamp$/i], ['VLC', /^vlc media player$/i], ['iTunes', /^itunes$/i], [T('Medya Yürütücü'), /^(medya yürütücü|media player)$/i],
     ['YouTube', null, 'https://www.youtube.com/', 'youtube'], ['Kick', /^kick$/i, 'https://kick.com/', 'live'], ['Twitch', /^twitch$/i, 'https://www.twitch.tv/', 'live']
   ];
-  const GROUPS = [['spotify', ''], ['music', 'Diğer müzik oynatıcıları'], ['youtube', 'Video'], ['live', 'Canlı yayın']], WATCH = ['YouTube', 'Kick', 'Twitch'];
+  const GROUPS = [['spotify', ''], ['music', T('Diğer müzik oynatıcıları')], ['youtube', T('Video')], ['live', T('Canlı yayın')]], WATCH = ['YouTube', 'Kick', 'Twitch'];
   let apps;
   AL.apps = again => { if (!apps || again) apps = AL.invoke('list_apps').catch(() => []); return apps; };
   /** What music and video can be started from: installed programs, and the same services on the web. */
@@ -42,12 +42,12 @@
   AL.music = (el, opts = {}) => {
     let list = [], song = '', drag = false, timer, stop = false;
     el.innerHTML = `<div class="now"><span class="art" aria-hidden="true"></span><div class="what"><b></b><span></span><small></small></div>
-      <div class="ctl"><button type="button" class="ic" data-do="prev" data-f aria-label="Önceki şarkı">${glyph('prev')}</button><button type="button" class="ic ic--main" data-do="toggle" data-f aria-label="Çal"></button><button type="button" class="ic" data-do="next" data-f aria-label="Sonraki şarkı">${glyph('next')}</button><button type="button" class="ic" data-do="shuffle" data-f aria-label="Karışık çal">${glyph('shuffle')}</button></div>
-      <div class="seek"><span></span><input type="range" min="0" max="1000" value="0" data-f aria-label="Şarkının neresi"><span></span></div></div>
-      <div class="players" role="group" aria-label="Çalan yerler"></div><p class="msg" role="status"></p><div class="popbox" hidden></div>${opts.sources === false ? '' : `<div class="from">${GROUPS.map(([g, t]) => `${t ? `<h3>${t}</h3>` : ''}<div class="srcs srcs--${g}" data-group="${g}"></div>`).join('')}<form class="stream"><input type="text" data-f placeholder="Yayıncı adı ya da link" aria-label="Yayıncı adı ya da link" spellcheck="false" autocomplete="off"><button type="submit" class="btn btn--sm" data-f data-on="Kick">${AL.logo('Kick')}<span class="sr">${opts.inside ? 'Kick\'te aç' : 'Kick\'te küçük pencerede aç'}</span></button><button type="submit" class="btn btn--sm" data-f data-on="Twitch">${AL.logo('Twitch')}<span class="sr">${opts.inside ? 'Twitch\'te aç' : 'Twitch\'te küçük pencerede aç'}</span></button></form><p class="hint">${opts.inside ? 'Burada açılır, istersen oyunun üstüne küçük pencere olarak alırsın.' : 'Oyunun üstünde duran küçük pencerede açılır.'}</p></div>`}`;
+      <div class="ctl"><button type="button" class="ic" data-do="prev" data-f aria-label="${T`Önceki şarkı`}">${glyph('prev')}</button><button type="button" class="ic ic--main" data-do="toggle" data-f aria-label="${T`Çal`}"></button><button type="button" class="ic" data-do="next" data-f aria-label="${T`Sonraki şarkı`}">${glyph('next')}</button><button type="button" class="ic" data-do="shuffle" data-f aria-label="${T`Karışık çal`}">${glyph('shuffle')}</button></div>
+      <div class="seek"><span></span><input type="range" min="0" max="1000" value="0" data-f aria-label="${T`Şarkının neresi`}"><span></span></div></div>
+      <div class="players" role="group" aria-label="${T`Çalan yerler`}"></div><p class="msg" role="status"></p><div class="popbox" hidden></div>${opts.sources === false ? '' : `<div class="from">${GROUPS.map(([g, t]) => `${t ? `<h3>${t}</h3>` : ''}<div class="srcs srcs--${g}" data-group="${g}"></div>`).join('')}<form class="stream"><input type="text" data-f placeholder="${T`Yayıncı adı ya da link`}" aria-label="${T`Yayıncı adı ya da link`}" spellcheck="false" autocomplete="off"><button type="submit" class="btn btn--sm" data-f data-on="Kick">${AL.logo('Kick')}<span class="sr">${opts.inside ? T('Kick\'te aç') : T('Kick\'te küçük pencerede aç')}</span></button><button type="submit" class="btn btn--sm" data-f data-on="Twitch">${AL.logo('Twitch')}<span class="sr">${opts.inside ? T('Twitch\'te aç') : T('Twitch\'te küçük pencerede aç')}</span></button></form><p class="hint">${opts.inside ? T('Burada açılır, istersen oyunun üstüne küçük pencere olarak alırsın.') : T('Oyunun üstünde duran küçük pencerede açılır.')}</p></div>`}`;
     const q = s => $(s, el), say = (e, bad = true) => { const m = q('.msg'); m.textContent = e ? String(e) : ''; m.classList.toggle('msg--bad', bad); };
-    const cur = () => list.find(p => p.chosen) || list[0], who = p => p.site || p.app;
-    const from = p => p.last ? `${p.site}, son çalan` : p.site && p.site !== p.app ? `${p.site}, ${p.app}` : p.app;
+    const cur = () => list.find(p => p.chosen) || list[0], who = p => p.site || LANG.of(p.app);
+    const from = p => p.last ? T`${p.site}, son çalan` : p.site && p.site !== p.app ? `${p.site}, ${LANG.of(p.app)}` : LANG.of(p.app);
     /** One row per place that plays something, each with its own button and volume. Rows are kept, so focus and dragging survive. */
     const rows = new Map(), moved = new Map();
     function places() {
@@ -64,8 +64,8 @@
         if (box.children[order.indexOf(p)] !== r && !r.contains(document.activeElement)) box.insertBefore(r, box.children[order.indexOf(p)]);
         if (r.dataset.face !== who(p)) { r.dataset.face = who(p); $('i', r).outerHTML = AL.face(who(p)); } $('b', r).textContent = from(p); $('small', r).textContent = p.title;
         $('.pl-pick', r).setAttribute('aria-pressed', String(p === cur()));
-        const t = $('[data-ptoggle]', r), kind = p.playing ? 'pause' : 'play'; if (t.dataset.kind !== kind) { t.innerHTML = glyph(kind); t.dataset.kind = kind; } t.setAttribute('aria-label', `${who(p)}: ${p.playing ? 'duraklat' : 'çal'}`);
-        const v = $('[data-pvol]', r); if (v && Date.now() - (moved.get(p.id) || 0) > 1500) { v.value = Math.round((p.muted ? 0 : p.volume) * 100); v.style.setProperty('--p', v.value + '%'); v.setAttribute('aria-label', who(p) + ' ses düzeyi'); }
+        const t = $('[data-ptoggle]', r), kind = p.playing ? 'pause' : 'play'; if (t.dataset.kind !== kind) { t.innerHTML = glyph(kind); t.dataset.kind = kind; } t.setAttribute('aria-label', p.playing ? T`${who(p)}: duraklat` : T`${who(p)}: çal`);
+        const v = $('[data-pvol]', r); if (v && Date.now() - (moved.get(p.id) || 0) > 1500) { v.value = Math.round((p.muted ? 0 : p.volume) * 100); v.style.setProperty('--p', v.value + '%'); v.setAttribute('aria-label', who(p) + ` ${T`ses düzeyi`}`); }
       }
     }
     async function read() {
@@ -73,10 +73,10 @@
       const p = cur(); el.classList.toggle('empty-now', !p);
       places(); live();
       const [b, s, small] = [q('.what b'), q('.what span'), q('.what small')];
-      if (!p) { b.textContent = 'Çalan bir şey yok'; s.textContent = opts.sources === false ? '' : 'Aşağıdan bir yer seç.'; small.textContent = ''; q('.art').replaceChildren(); song = ''; delete b.dataset.run; b.classList.remove('run', 'long'); if (opts.onSong) opts.onSong(p); return; }
+      if (!p) { b.textContent = T('Çalan bir şey yok'); s.textContent = opts.sources === false ? '' : T('Aşağıdan bir yer seç.'); small.textContent = ''; q('.art').replaceChildren(); song = ''; delete b.dataset.run; b.classList.remove('run', 'long'); if (opts.onSong) opts.onSong(p); return; }
       AL.run(b, p.title); s.textContent = p.artist; small.textContent = from(p);
       const pip = q('[data-pip]'), w = WATCH.includes(p.site) && !p.last; if (pip) pip.hidden = !w || p.id === 'tab:' + pop.label;
-      const t = q('[data-do=toggle]'), kind = p.playing ? 'pause' : 'play'; if (t.dataset.kind !== kind) { t.innerHTML = glyph(kind); t.dataset.kind = kind; t.setAttribute('aria-label', p.playing ? 'Duraklat' : 'Çal'); }
+      const t = q('[data-do=toggle]'), kind = p.playing ? 'pause' : 'play'; if (t.dataset.kind !== kind) { t.innerHTML = glyph(kind); t.dataset.kind = kind; t.setAttribute('aria-label', p.playing ? T('Duraklat') : T('Çal')); }
       q('[data-do=prev]').disabled = !p.canPrev; q('[data-do=next]').disabled = !p.canNext;
       const sh = q('[data-do=shuffle]'); sh.hidden = p.shuffle == null; sh.setAttribute('aria-pressed', String(!!p.shuffle));
       const seek = q('.seek'), r = q('.seek input'); seek.hidden = !(p.length > 1); r.disabled = !p.canSeek;
@@ -89,7 +89,7 @@
         for (const wait of [0, 1200, 2500]) { await new Promise(r => setTimeout(r, wait)); if (song !== key) return; const src = await AL.invoke('media_art', { id: p.id }).catch(() => null); if (src && song === key) { if (opts.onArt) opts.onArt(src); const i = new Image(); i.alt = ''; i.src = src; box.replaceChildren(i); return; } }
       }
     }
-    const act = async (action, value = null) => { const p = cur(); if (!p) return; say(p.last ? `${p.site} açılıyor…` : '', false); const main = q('[data-do=toggle]'); if (p.last) main.setAttribute('aria-busy', 'true'); try { await AL.invoke('media_do', { id: p.id, action, value }); if (p.last) say(); } catch (e) { say(e); } main.removeAttribute('aria-busy'); setTimeout(read, 250); };
+    const act = async (action, value = null) => { const p = cur(); if (!p) return; say(p.last ? T`${p.site} açılıyor…` : '', false); const main = q('[data-do=toggle]'); if (p.last) main.setAttribute('aria-busy', 'true'); try { await AL.invoke('media_do', { id: p.id, action, value }); if (p.last) say(); } catch (e) { say(e); } main.removeAttribute('aria-busy'); setTimeout(read, 250); };
     el.addEventListener('click', async e => {
       const b = e.target.closest('button'); if (!b || b.disabled) return;
       if (b.dataset.do) act(b.dataset.do, b.dataset.do === 'shuffle' ? +(b.getAttribute('aria-pressed') !== 'true') : null);
@@ -119,14 +119,14 @@
       if (alt ? !outside(s) : outside(s)) {
         const was = old(s); if (was) { await AL.invoke('media_choose', { id: was.id }); read(); }
         const r = await AL.invoke('outside_open', { url: s.web });
-        say(r.there ? `${s.name} sekmesi tarayıcında hazır.` : `${s.name} tarayıcında açıldı.`, false);
-        if (r.stayed) q('.msg').insertAdjacentHTML('beforeend', ' <button type="button" class="btn btn--sm" data-f data-front>Tarayıcıya geç</button>');
+        say(r.there ? T`${s.name} sekmesi tarayıcında hazır.` : T`${s.name} tarayıcında açıldı.`, false);
+        if (r.stayed) q('.msg').insertAdjacentHTML('beforeend', ` <button type="button" class="btn btn--sm" data-f data-front>${T`Tarayıcıya geç`}</button>`);
         return;
       }
       if (opts.open) await opts.open('web:' + s.web); else await AL.playFrom('web:' + s.web, !!opts.big);
       if (opts.onOpen) opts.onOpen();
     }
-    const about = s => { const l = alive(s), o = old(s); return l ? (l.playing ? 'Çalıyor' : 'Duraklatıldı') : o ? `Son çalan: ${o.title}` : s.app && !(opts.inside && s.web) ? 'Yüklü uygulama' : opts.inside && s.web ? 'Burada aç' : outside(s) ? 'Tarayıcında aç' : opts.side ? 'Burada aç' : 'Uygulamada aç'; };
+    const about = s => { const l = alive(s), o = old(s); return l ? (l.playing ? T('Çalıyor') : T('Duraklatıldı')) : o ? T`Son çalan: ${o.title}` : s.app && !(opts.inside && s.web) ? T('Yüklü uygulama') : opts.inside && s.web ? T('Burada aç') : outside(s) ? T('Tarayıcında aç') : opts.side ? T('Burada aç') : T('Uygulamada aç'); };
     function live() { for (const s of shown) { const t = el.querySelector(`[data-src="${CSS.escape(s.name)}"] small`); if (t && t.textContent !== about(s)) t.textContent = about(s); } }
     const OUT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>', IN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 9h16"/></svg>';
     async function sources() {
@@ -135,7 +135,7 @@
     }
     function draw() {
       const f = document.activeElement, had = f && f.closest && f.closest('.from') && el.contains(f) && (f.dataset.src ? ['src', f.dataset.src] : f.dataset.alt ? ['alt', f.dataset.alt] : null);
-      for (const box of $$('.srcs', el)) box.innerHTML = shown.filter(s => s.group === box.dataset.group).map(s => { const alt = !s.web ? '' : opts.inside && s.app ? 'Uygulamasını aç' : s.app || !outside(s) ? 'Tarayıcında aç' : 'Uygulamada aç'; return `<div class="src"><button type="button" data-f data-src="${esc(s.name)}">${AL.logo(s.name) || `<i${s.app ? ` data-icon="${esc(s.key)}"` : ''}>${esc(s.name[0])}</i>`}<span>${esc(s.name)}<small>${esc(about(s))}</small></span></button>${alt ? `<button type="button" class="alt" data-f data-alt="${esc(s.name)}" aria-label="${esc(s.name)}: ${alt}" title="${alt}">${alt === 'Uygulamada aç' ? IN : OUT}</button>` : ''}</div>`; }).join('');
+      for (const box of $$('.srcs', el)) box.innerHTML = shown.filter(s => s.group === box.dataset.group).map(s => { const alt = !s.web ? '' : opts.inside && s.app ? T('Uygulamasını aç') : s.app || !outside(s) ? T('Tarayıcında aç') : T('Uygulamada aç'); return `<div class="src"><button type="button" data-f data-src="${esc(s.name)}">${AL.logo(s.name) || `<i${s.app ? ` data-icon="${esc(s.key)}"` : ''}>${esc(s.name[0])}</i>`}<span>${esc(s.name)}<small>${esc(about(s))}</small></span></button>${alt ? `<button type="button" class="alt" data-f data-alt="${esc(s.name)}" aria-label="${esc(s.name)}: ${alt}" title="${alt}">${alt === 'Uygulamada aç' ? IN : OUT}</button>` : ''}</div>`; }).join('');
       AL.icons(q('.from'));
       if (had) { const n = el.querySelector(`[data-${had[0]}="${CSS.escape(had[1])}"]`); if (n) n.focus({ preventScroll: true }); }
     }
@@ -143,19 +143,19 @@
     const form = q('.stream');
     if (form) form.addEventListener('submit', async e => {
       e.preventDefault(); const i = $('input', form), site = (e.submitter && e.submitter.dataset.on) || AL.store.get('streams', 'Kick'), url = AL.stream(i.value, site); if (!url) { i.focus(); return; }
-      AL.store.set('streams', site); say('Yayın açılıyor…', false);
+      AL.store.set('streams', site); say(T('Yayın açılıyor…'), false);
       try { if (opts.inside) await opts.inside(url, site); else await AL.invoke('pop_open', { url, label: null }); say(); i.value = ''; } catch (x) { say(x); }
     });
     // ---------- the small window ----------
-    const CORNERS = [['tl', 'Sol üst', 'M4 4h8v6H4z'], ['tr', 'Sağ üst', 'M12 4h8v6h-8z'], ['bl', 'Sol alt', 'M4 14h8v6H4z'], ['br', 'Sağ alt', 'M12 14h8v6h-8z']];
+    const CORNERS = [['tl', T('Sol üst'), 'M4 4h8v6H4z'], ['tr', T('Sağ üst'), 'M12 4h8v6h-8z'], ['bl', T('Sol alt'), 'M4 14h8v6H4z'], ['br', T('Sağ alt'), 'M12 14h8v6h-8z']];
     function box(p) {
       pop = p; const b = q('.popbox'); b.hidden = !p.label; if (!p.label) return;
       const had = document.activeElement && b.contains(document.activeElement) ? [document.activeElement.dataset.pop, document.activeElement.dataset.v] : null;
-      b.innerHTML = `<div class="poph">${AL.face(p.site)}<div><b>Küçük pencere</b><small>${esc(p.title)}</small></div><button type="button" class="btn btn--sm" data-f data-pop="close">Kapat</button></div><div class="popc"><div class="pick corners" role="group" aria-label="Köşe">${CORNERS.map(([k, t, d]) => `<button type="button" data-f data-pop="corner" data-v="${k}" aria-pressed="${p.corner === k}" aria-label="${t}" title="${t}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M2.500 2.500h19v19h-19z"/><path d="${d}"/></svg></button>`).join('')}</div><div class="pick" role="group" aria-label="Boyut">${[[320, 'Küçük'], [480, 'Orta'], [720, 'Büyük']].map(([v, t]) => `<button type="button" data-f data-pop="size" data-v="${v}" aria-pressed="${p.width === v}">${t}</button>`).join('')}</div></div>`;
+      b.innerHTML = `<div class="poph">${AL.face(p.site)}<div><b>Küçük pencere</b><small>${esc(p.title)}</small></div><button type="button" class="btn btn--sm" data-f data-pop="close">${T`Kapat`}</button></div><div class="popc"><div class="pick corners" role="group" aria-label="${T`Köşe`}">${CORNERS.map(([k, t, d]) => `<button type="button" data-f data-pop="corner" data-v="${k}" aria-pressed="${p.corner === k}" aria-label="${t}" title="${t}"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M2.500 2.500h19v19h-19z"/><path d="${d}"/></svg></button>`).join('')}</div><div class="pick" role="group" aria-label="${T`Boyut`}">${[[320, T('Küçük')], [480, T('Orta')], [720, T('Büyük')]].map(([v, t]) => `<button type="button" data-f data-pop="size" data-v="${v}" aria-pressed="${p.width === v}">${t}</button>`).join('')}</div></div>`;
       if (had && had[0]) { const f = [...b.querySelectorAll('[data-pop]')].find(x => x.dataset.pop === had[0] && x.dataset.v === had[1]); if (f) f.focus({ preventScroll: true }); }
     }
     AL.on('pop', p => { if (!stop) box(p); }); AL.invoke('pop_state').then(box).catch(() => {});
-    if (opts.big) q('.now').insertAdjacentHTML('afterend', `<button type="button" class="btn btn--sm pip" data-f data-pip hidden>${AL.PIP}Küçük pencerede izle</button>`);
+    if (opts.big) q('.now').insertAdjacentHTML('afterend', `<button type="button" class="btn btn--sm pip" data-f data-pip hidden>${AL.PIP}${T`Küçük pencerede izle`}</button>`);
     const loop = async () => { if (stop) return; if (!document.hidden && !AL.paused) await read(); timer = setTimeout(loop, opts.mini ? 3000 : 1000); };
     loop();
     return { refresh: read, act, stop: () => { stop = true; clearTimeout(timer); } };
@@ -168,7 +168,7 @@
       if (document.hidden || AL.paused || Date.now() - busy < 2500 || el.contains(document.activeElement) && el.dataset.drawn) return;
       const all = await AL.invoke('mixer').catch(() => []);
       el.dataset.drawn = all.length ? '1' : '';
-      el.innerHTML = all.length ? all.map(c => `<div class="chan" data-n="${esc(c.name)}"><button type="button" class="ic" data-f data-mute aria-pressed="${c.muted}" aria-label="${esc(c.label)} sesini kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500h4L13 5v14l-5-4.500H4z"/>${c.muted ? '<path class="ln" d="M16.500 9l5 6M21.500 9l-5 6"/>' : '<path class="ln" d="M16.500 9.500v5M20 7v10"/>'}</svg></button><label><span>${esc(c.label)}</span><input type="range" data-f min="0" max="100" step="2" value="${Math.round(c.volume * 100)}" style="--p:${Math.round(c.volume * 100)}%"></label><output>${Math.round(c.volume * 100)}</output></div>`).join('') : '<p class="muted">Ses çıkaran bir program yok.</p>';
+      el.innerHTML = all.length ? all.map(c => `<div class="chan" data-n="${esc(c.name)}"><button type="button" class="ic" data-f data-mute aria-pressed="${c.muted}" aria-label="${T`${esc(c.label)} sesini kapat`}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500h4L13 5v14l-5-4.500H4z"/>${c.muted ? '<path class="ln" d="M16.500 9l5 6M21.500 9l-5 6"/>' : '<path class="ln" d="M16.500 9.500v5M20 7v10"/>'}</svg></button><label><span>${esc(c.label)}</span><input type="range" data-f min="0" max="100" step="2" value="${Math.round(c.volume * 100)}" style="--p:${Math.round(c.volume * 100)}%"></label><output>${Math.round(c.volume * 100)}</output></div>`).join('') : `<p class="muted">${T`Ses çıkaran bir program yok.`}</p>`;
     };
     const send = row => { busy = Date.now(); const v = +$('input', row).value; $('output', row).textContent = v; $('input', row).style.setProperty('--p', v + '%'); AL.invoke('set_volume', { name: row.dataset.n, volume: v / 100, muted: $('[data-mute]', row).getAttribute('aria-pressed') === 'true' }).catch(() => {}); };
     el.addEventListener('input', e => send(e.target.closest('.chan')));

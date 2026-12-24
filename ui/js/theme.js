@@ -3,7 +3,7 @@
   const { $, $$, esc } = AL, root = document.documentElement;
   const ANIMATED = ['style', 'mode', 'accent', 'arcade', 'ground', 'nav', 'own'];
   const SPEED = { fast: .55, normal: 1, slow: 1.8 };
-  const ARCADE = { sepia: 'Sepya', light: 'Aydınlık', dark: 'Karanlık', larp: 'LARP', witch: 'Büyücü' };
+  const ARCADE = { sepia: T('Sepya'), light: T('Aydınlık'), dark: T('Karanlık'), larp: 'LARP', witch: T('Büyücü') };
   /** Themes made here or taken from the community: { id, cloud: number there, by: who made it, t }. */
   AL.myThemes = () => { const l = AL.store.get('mine', []); return (Array.isArray(l) ? l : []).map(m => ({ id: String(m.id), cloud: Number.isInteger(m.cloud) ? m.cloud : null, by: typeof m.by === 'string' ? m.by.slice(0, 24) : null, t: OWN.clean(m.t) })).filter(m => m.t); };
   let locked = false;
@@ -46,20 +46,20 @@
     ov.classList.remove('show'); ov.innerHTML = '';
     delete root.dataset.vt;
     root.removeAttribute('aria-busy');
-    $('#themeStatus').textContent = 'Tema değişti';
+    $('#themeStatus').textContent = T('Tema değişti');
     locked = false;
   };
 
-  AL.lookName = () => { const l = LOOK.now; return l.style === 'own' ? l.own.name : l.style === 'arcade' ? ARCADE[l.arcade] : (l.mode === 'dark' ? 'Koyu' : 'Açık') + ', ' + (l.accent === 'custom' ? 'Özel' : LOOK.ACCENTS[l.accent][0]); };
+  AL.lookName = () => { const l = LOOK.now; return l.style === 'own' ? l.own.name : l.style === 'arcade' ? ARCADE[l.arcade] : (l.mode === 'dark' ? T('Koyu') : T('Açık§tema')) + ', ' + (l.accent === 'custom' ? T('Özel') : LOOK.ACCENTS[l.accent][0]); };
   const opt = (patch, on, inner, cls = '', label = '') => `<button type="button" class="${cls}" data-look='${JSON.stringify(patch)}' aria-pressed="${on}"${label ? ` title="${label}" aria-label="${label}"` : ''}>${inner}</button>`;
   AL.pickerHTML = () => {
     const l = LOOK.now, basic = l.style === 'basic', own = l.style === 'own', all = AL.myThemes(), last = l.own || (all[0] && all[0].t), page = !!AL.pages.themes;
-    const dot = name => { const c = LOOK.colors(l, name), label = name === 'custom' ? 'Özel' : LOOK.ACCENTS[name][0]; return opt({ accent: name }, l.accent === name, `<i style="background:linear-gradient(135deg,${c[0]},${c[1]})"></i>`, 'dot', label); };
-    return `<div class="pick pick--wide">${opt({ style: 'basic' }, basic, 'Basic')}${opt({ style: 'arcade' }, l.style === 'arcade', 'Arcade')}${own || last ? `<button type="button" data-worn aria-pressed="${own}">Benim</button>` : ''}</div>
-      ${basic ? `<div class="pick pick--wide">${opt({ mode: 'dark' }, l.mode === 'dark', 'Koyu')}${opt({ mode: 'light' }, l.mode === 'light', 'Açık')}</div>
-        <div class="dots" role="group" aria-label="Vurgu rengi">${[...Object.keys(LOOK.ACCENTS), 'custom'].map(dot).join('')}</div>`
+    const dot = name => { const c = LOOK.colors(l, name), label = name === 'custom' ? T('Özel') : LOOK.ACCENTS[name][0]; return opt({ accent: name }, l.accent === name, `<i style="background:linear-gradient(135deg,${c[0]},${c[1]})"></i>`, 'dot', label); };
+    return `<div class="pick pick--wide">${opt({ style: 'basic' }, basic, 'Basic')}${opt({ style: 'arcade' }, l.style === 'arcade', 'Arcade')}${own || last ? `<button type="button" data-worn aria-pressed="${own}">${T`Benim`}</button>` : ''}</div>
+      ${basic ? `<div class="pick pick--wide">${opt({ mode: 'dark' }, l.mode === 'dark', T('Koyu'))}${opt({ mode: 'light' }, l.mode === 'light', T('Açık§tema'))}</div>
+        <div class="dots" role="group" aria-label="${T`Vurgu rengi`}">${[...Object.keys(LOOK.ACCENTS), 'custom'].map(dot).join('')}</div>`
       : own ? `${all.length ? `<div class="arcades">${all.slice(0, 8).map(m => `<button type="button" class="arcade" data-mine="${AL.esc(m.id)}" aria-pressed="${JSON.stringify(m.t) === JSON.stringify(l.own)}">${/[1-4]/.test(m.t.icon) ? AL.pixelSVG(AL.ownIcon(m.t)) : `<i class="swatch" style="background:linear-gradient(135deg,${m.t.bg} 50%,${m.t.accent} 50%)"></i>`}<span>${AL.esc(m.t.name)}</span></button>`).join('')}</div>` : ''}`
-      : `<div class="arcades">${Object.keys(ARCADE).map(t => opt({ arcade: t }, l.arcade === t, AL.pixelSVG(AL.ICONS[t]) + `<span>${ARCADE[t]}</span>`, 'arcade')).join('')}</div>`}${page ? '<p class="toshop"><a href="#themes">Kendi temanı yap</a><a href="#community">Topluluk</a></p>' : ''}`;
+      : `<div class="arcades">${Object.keys(ARCADE).map(t => opt({ arcade: t }, l.arcade === t, AL.pixelSVG(AL.ICONS[t]) + `<span>${ARCADE[t]}</span>`, 'arcade')).join('')}</div>`}${page ? `<p class="toshop"><a href="#themes">${T`Kendi temanı yap`}</a><a href="#community">${T`Topluluk`}</a></p>` : ''}`;
   };
   /** Redraws a picker in place and keeps the keyboard where it was. */
   function draw(box) {

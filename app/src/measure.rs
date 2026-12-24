@@ -1,5 +1,6 @@
 //! Records frame times with Intel's PresentMon (MIT licence, see app/bin). It listens to Windows' own frame events, which needs
 //! admin rights, so the recording runs in our `--elevated` helper. Nothing is injected into the game.
+use ties_core::lang::tr;
 use crate::{base, elevate};
 use std::{fs, io::{Read, Write}, os::windows::{fs::OpenOptionsExt, process::CommandExt}, path::PathBuf, process::{Child, Command, Stdio}};
 use ties_core::{access, proof::{self, Run}};
@@ -16,9 +17,9 @@ pub fn raw(pid: u32, delay: u32, seconds: u32, clock: bool, token: u64) -> Resul
     if let Some(p) = pretend() { return imitate(p, seconds, clock, token); }
     let n = [pid as u64, delay as u64, seconds as u64, token, clock as u64].map(|n| n.to_string());
     // No question when the user already gave the lasting permission for receipts.
-    if access::ready() { elevated(&n).map_err(|_| "Ölçüm başlatılamadı")?; }
-    else { elevate::run(&["--elevated", "measure", &n[0], &n[1], &n[2], &n[3], &n[4]], delay + seconds + 60).map_err(|e| if e == elevate::FAILED { "Ölçüm başlatılamadı".into() } else { e })?; }
-    let text = fs::read_to_string(csv(token)).map_err(|_| "Ölçüm dosyası oluşmadı. Oyun kapanmış olabilir.")?;
+    if access::ready() { elevated(&n).map_err(|_| tr("Ölçüm başlatılamadı"))?; }
+    else { elevate::run(&["--elevated", "measure", &n[0], &n[1], &n[2], &n[3], &n[4]], delay + seconds + 60).map_err(|e| if e == tr(elevate::FAILED) { tr("Ölçüm başlatılamadı").into() } else { e })?; }
+    let text = fs::read_to_string(csv(token)).map_err(|_| tr("Ölçüm dosyası oluşmadı. Oyun kapanmış olabilir."))?;
     let _ = fs::remove_file(csv(token));
     Ok(text)
 }
@@ -50,7 +51,7 @@ fn tool() -> Result<(PathBuf, fs::File), String> {
         _ => {
             fs::File::create(&tool).and_then(|mut f| f.write_all(TOOL)).map_err(text)?;
             let f = open().map_err(text)?;
-            if !same(&f) { return Err("PresentMon doğrulanamadı".into()); }
+            if !same(&f) { return Err(tr("PresentMon doğrulanamadı").into()); }
             f
         }
     };
@@ -60,9 +61,9 @@ const NO_WINDOW: u32 = 0x0800_0000; // nothing may pop up over the game
 
 /// Records one length of time into a file. Runs in the admin helper, or here when Windows lets us. Every argument is a number.
 pub fn elevated(args: &[String]) -> Result<(), String> {
-    let n: Vec<u64> = args.iter().map(|a| a.parse().map_err(|_| "Geçersiz istek")).collect::<Result<_, _>>()?;
-    let [pid, delay, seconds, token, clock] = n[..] else { return Err("Geçersiz istek".into()) };
-    if pid == 0 || pid > u32::MAX as u64 || delay > 30 || clock > 1 || !(5..=600).contains(&seconds) { return Err("Geçersiz istek".into()); }
+    let n: Vec<u64> = args.iter().map(|a| a.parse().map_err(|_| tr("Geçersiz istek"))).collect::<Result<_, _>>()?;
+    let [pid, delay, seconds, token, clock] = n[..] else { return Err(tr("Geçersiz istek").into()) };
+    if pid == 0 || pid > u32::MAX as u64 || delay > 30 || clock > 1 || !(5..=600).contains(&seconds) { return Err(tr("Geçersiz istek").into()); }
     let out = csv(token);
     fs::create_dir_all(out.parent().unwrap()).map_err(|e| e.to_string())?;
     let (tool, held) = tool()?;

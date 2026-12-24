@@ -1,4 +1,5 @@
 //! Açılış Programları and the settings with a value (Serin mod, NVIDIA).
+use ties_core::lang::tr;
 use crate::{apps, engine, lock, set_on, store, App};
 use serde::Serialize;
 use std::{collections::HashMap, sync::Mutex};
@@ -37,7 +38,7 @@ pub fn dials() -> Dials { let laptop = scan::laptop(); Dials { laptop, cool: if 
 #[tauri::command(async)]
 pub fn set_dial(app: State<App>, id: String, value: Option<u32>) -> Result<Option<u32>, String> {
     let _one = app.one_at_a_time();
-    if let Some((_, exe)) = id.split_once('@') { if !app.games().iter().chain(&store().all()?).any(|g| g.exe == exe) { return Err("Oyun bulunamadı".into()); } }
+    if let Some((_, exe)) = id.split_once('@') { if !app.games().iter().chain(&store().all()?).any(|g| g.exe == exe) { return Err(tr("Oyun bulunamadı").into()); } }
     engine().turn(&id, value)?;
     engine().dial_value(&id)
 }

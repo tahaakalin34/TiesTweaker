@@ -1,6 +1,7 @@
 //! Music, whichever program plays it. Windows keeps one list of "now playing" for every player (Spotify, browsers, Apple Music…),
 //! so no account, key or login of ours is involved. Windows only knows one entry per browser, so tabs of the built-in browser are
 //! asked one by one: YouTube, Twitch, Kick and music can each be paused on their own. Also the volume mixer and the shortcuts.
+use ties_core::lang::{tf, tr};
 use crate::{browser, lock, screens};
 use serde::Serialize;
 use std::{collections::HashMap, sync::Mutex, time::Instant};
@@ -68,8 +69,8 @@ fn sessions() -> Result<(Vec<Session>, Option<String>), String> {
 }
 fn find(id: &str) -> Result<Session, String> {
     // Spotify's page in the built-in browser shares its id with the other pages; its tab is the one that is not in the list of tabs.
-    if let Some(title) = id.strip_prefix("own:") { return sessions()?.0.into_iter().find(|s| s.SourceAppUserModelId().is_ok_and(|x| player_name(&x.to_string()) == OWN) && title_of(s).as_deref() == Some(title)).ok_or_else(|| "Bu oynatıcı kapanmış".into()); }
-    sessions()?.0.into_iter().find(|s| s.SourceAppUserModelId().is_ok_and(|x| x == id)).ok_or_else(|| "Bu oynatıcı kapanmış".into())
+    if let Some(title) = id.strip_prefix("own:") { return sessions()?.0.into_iter().find(|s| s.SourceAppUserModelId().is_ok_and(|x| player_name(&x.to_string()) == OWN) && title_of(s).as_deref() == Some(title)).ok_or_else(|| tr("Bu oynatıcı kapanmış").into()); }
+    sessions()?.0.into_iter().find(|s| s.SourceAppUserModelId().is_ok_and(|x| x == id)).ok_or_else(|| tr("Bu oynatıcı kapanmış").into())
 }
 
 fn title_of(s: &Session) -> Option<String> { s.TryGetMediaPropertiesAsync().and_then(|a| a.join()).and_then(|i| i.Title()).ok().map(|t| t.to_string()).filter(|t| !t.is_empty()) }
@@ -80,7 +81,7 @@ pub fn player_name(id: &str) -> String {
     const KNOWN: &[(&str, &str)] = &[("spotify", "Spotify"), ("applemusic", "Apple Music"), ("tidal", "TIDAL"), ("deezer", "Deezer"), ("ytmdesktop", "YouTube Music"), ("youtube-music", "YouTube Music"), ("youtube music", "YouTube Music"),
         ("amazonmusic", "Amazon Music"), ("tiestweaker", "Ties Tarayıcı"), ("msedgewebview2", "Ties Tarayıcı"), ("msedge", "Microsoft Edge"), ("chrome", "Chrome"), ("firefox", "Firefox"), ("308046b0af4a39cb", "Firefox"), ("brave", "Brave"), ("opera", "Opera"),
         ("zunemusic", "Medya Yürütücü"), ("vlc", "VLC"), ("foobar2000", "foobar2000"), ("aimp", "AIMP"), ("musicbee", "MusicBee"), ("winamp", "Winamp"), ("discord", "Discord")];
-    if let Some((_, n)) = KNOWN.iter().find(|(k, _)| l.contains(k)) { return n.to_string(); }
+    if let Some((_, n)) = KNOWN.iter().find(|(k, _)| l.contains(k)) { return if *n == "Medya Yürütücü" { tr(n) } else { n }.to_string(); }
     let short = id.rsplit(['\\', '!']).next().unwrap_or(id);
     // com.riotgames.RiotGames.RiotClient
     let short = if short.starts_with("com.") { short.rsplit('.').next().unwrap_or(short) } else { short };
@@ -193,10 +194,10 @@ fn ghosts(out: &mut Vec<Playing>) {
     out.extend(all.into_iter().map(|(site, l)| Playing { id: format!("last:{site}"), app: l.app, title: l.title, artist: l.artist, has_art: l.art.is_some(), site, last: true, ..Default::default() }));
 }
 fn go_on(app: &AppHandle, site: &str) -> Result<(), String> {
-    let (l, url) = (with_last(|l| l.get(site).cloned()).ok_or("Bu şarkı artık kayıtlı değil")?, home(site).ok_or("Bu servis açılamıyor")?);
+    let (l, url) = (with_last(|l| l.get(site).cloned()).ok_or(tr("Bu şarkı artık kayıtlı değil"))?, home(site).ok_or(tr("Bu servis açılamıyor"))?);
     *lock(&CHOSEN) = (format!("last:{site}"), None);
     if l.app == OWN { return browser::dock_open(app.clone(), url.into(), Some(screens::over(app))); }
-    if l.app == site { if let Some(a) = crate::apps::list_apps()?.into_iter().find(|a| player_name(&a.name) == site) { crate::apps::launch_app(a.id)?; return Err(format!("{site} açılıyor. Açılınca çal düğmesine bir kez daha bas.")); } }
+    if l.app == site { if let Some(a) = crate::apps::list_apps()?.into_iter().find(|a| player_name(&a.name) == site) { crate::apps::launch_app(a.id)?; return Err(tf("{0} açılıyor. Açılınca çal düğmesine bir kez daha bas.", &[&site])); } }
     crate::outside::resume(app, site, url, &l.title)
 }
 
@@ -223,12 +224,12 @@ fn art(id: &str) -> Option<String> {
 #[tauri::command(async)]
 pub fn media_do(app: AppHandle, id: String, action: String, value: Option<f64>) -> Result<(), String> {
     if *lock(&SHOWN) == id { let mut c = lock(&CHOSEN); if c.0 != id || c.1.is_some() { *c = (id.clone(), Some(Instant::now())); } }
-    if let Some(site) = id.strip_prefix("last:") { return if ["play", "toggle"].contains(&action.as_str()) { go_on(&app, site) } else { Err("Önce şarkıyı başlat".into()) }; }
-    if outside(&id) { return Err("Testler başka programların müziğine dokunmaz".into()); }
+    if let Some(site) = id.strip_prefix("last:") { return if ["play", "toggle"].contains(&action.as_str()) { go_on(&app, site) } else { Err(tr("Önce şarkıyı başlat").into()) }; }
+    if outside(&id) { return Err(tr("Testler başka programların müziğine dokunmaz").into()); }
     if let Some(l) = id.strip_prefix("tab:") { return browser::steer(&app, l, &action, value.unwrap_or(0.0)); }
     if ["volume", "mute"].contains(&action.as_str()) {
         let name = player_name(&id);
-        let c = mixer()?.into_iter().find(|c| c.label == name).ok_or("Bu kaynağın ayrı ses ayarı yok")?;
+        let c = mixer()?.into_iter().find(|c| c.label == name).ok_or(tr("Bu kaynağın ayrı ses ayarı yok"))?;
         let v = value.unwrap_or(0.0);
         return if action == "mute" { set_volume(c.name, c.volume, v == 1.0) } else { set_volume(c.name, v as f32, false) };
     }
@@ -236,9 +237,9 @@ pub fn media_do(app: AppHandle, id: String, action: String, value: Option<f64>) 
     let r = match action.as_str() {
         "toggle" => s.TryTogglePlayPauseAsync(), "play" => s.TryPlayAsync(), "pause" => s.TryPauseAsync(), "next" => s.TrySkipNextAsync(), "prev" => s.TrySkipPreviousAsync(),
         "seek" => s.TryChangePlaybackPositionAsync((value.unwrap_or(0.0).clamp(0.0, 86_400.0) * 1e7) as i64), "shuffle" => s.TryChangeShuffleActiveAsync(value == Some(1.0)),
-        _ => return Err("Geçersiz istek".into()),
+        _ => return Err(tr("Geçersiz istek").into()),
     };
-    match r.and_then(|a| a.join()) { Ok(true) => Ok(()), Ok(false) => Err("Oynatıcı bunu kabul etmedi".into()), Err(e) => Err(e.message()) }
+    match r.and_then(|a| a.join()) { Ok(true) => Ok(()), Ok(false) => Err(tr("Oynatıcı bunu kabul etmedi").into()), Err(e) => Err(e.message()) }
 }
 
 // ---------- shortcuts ----------
@@ -254,18 +255,18 @@ pub fn shortcut(app: &AppHandle, what: &str) {
     let name = |p: &Playing| if p.site.is_empty() { p.app.clone() } else { p.site.clone() };
     let say = |t: String| screens::flash(app, &t);
     let run = |p: &Playing, action: &str, v: Option<f64>| media_do(app.clone(), p.id.clone(), action.into(), v);
-    let toggle = |p: &Playing| match run(p, "toggle", None) { Ok(()) => say(format!("{} {}: {}", if p.playing { "Durdu" } else { "Çalıyor" }, name(p), p.title)), Err(e) => say(format!("{}: {e}", name(p))) };
-    let Some(now) = list.iter().find(|p| p.chosen).or(list.first()) else { return say("Çalan bir şey yok".into()) };
+    let toggle = |p: &Playing| match run(p, "toggle", None) { Ok(()) => say(format!("{} {}: {}", if p.playing { tr("Durdu") } else { tr("Çalıyor") }, name(p), p.title)), Err(e) => say(format!("{}: {e}", name(p))) };
+    let Some(now) = list.iter().find(|p| p.chosen).or(list.first()) else { return say(tr("Çalan bir şey yok").into()) };
     match what {
         "toggle" => toggle(now),
         "next" | "prev" => {
-            let (can, word) = if what == "next" { (now.can_next, "sonraki") } else { (now.can_prev, "önceki") };
-            if !can { return say(format!("{} bunu desteklemiyor", name(now))); }
+            let (can, word) = if what == "next" { (now.can_next, tr("sonraki")) } else { (now.can_prev, tr("önceki")) };
+            if !can { return say(tf("{0} bunu desteklemiyor", &[&(name(now))])); }
             match run(now, what, None) { Ok(()) => say(format!("{}: {word}", name(now))), Err(e) => say(e) }
         }
         "up" | "down" => match now.volume {
-            Some(v) => { let v = ((v as f64 * 20.0).round() / 20.0 + if what == "up" { 0.05 } else { -0.05 }).clamp(0.0, 1.0); let _ = run(now, "volume", Some(v)); say(format!("{} ses %{:.0}", name(now), v * 100.0)); }
-            None => say(format!("{} için ayrı ses ayarı yok", name(now))),
+            Some(v) => { let v = ((v as f64 * 20.0).round() / 20.0 + if what == "up" { 0.05 } else { -0.05 }).clamp(0.0, 1.0); let _ = run(now, "volume", Some(v)); say(tf("{0} ses %{1}", &[&(name(now)), &format_args!("{:.0}", v * 100.0)])); }
+            None => say(tf("{0} için ayrı ses ayarı yok", &[&(name(now))])),
         },
         "source" => {
             // Not the order on screen (that changes with every pause) but a fixed one, so every press moves on.
@@ -274,10 +275,10 @@ pub fn shortcut(app: &AppHandle, what: &str) {
             let i = ids.iter().position(|p| p.id == now.id).unwrap_or(0);
             let p = ids[(i + 1) % ids.len()];
             *lock(&CHOSEN) = (p.id.clone(), None);
-            say(format!("Seçili: {}, {}", name(p), p.title));
+            say(tf("Seçili: {0}, {1}", &[&(name(p)), &p.title]));
         }
         f => {
-            let label = match f { "youtube" => "YouTube", "twitch" => "Twitch", "kick" => "Kick", _ => "Müzik" };
+            let label = match f { "youtube" => "YouTube", "twitch" => "Twitch", "kick" => "Kick", _ => tr("Müzik") };
             let mine: Vec<&Playing> = list.iter().filter(|p| family(p) == f).collect();
             let on: Vec<&Playing> = mine.iter().copied().filter(|p| p.playing).collect();
             let mut all = lock(&PAUSED);
@@ -287,10 +288,10 @@ pub fn shortcut(app: &AppHandle, what: &str) {
                 let back: Vec<&Playing> = mine.iter().copied().filter(|p| kept.contains(&p.id)).collect();
                 (if back.is_empty() { mine.into_iter().take(1).collect() } else { back }, "play")
             } else { *kept = on.iter().map(|p| p.id.clone()).collect(); (on, "pause") };
-            let Some(first) = group.first() else { return say(format!("{label} çalmıyor")) };
+            let Some(first) = group.first() else { return say(tf("{0} çalmıyor", &[&label])) };
             let failed = group.iter().filter_map(|p| run(p, action, None).err()).next();
-            let what = if group.len() > 1 { format!("{} yer", group.len()) } else { first.title.clone() };
-            say(match failed { Some(e) => format!("{label}: {e}"), None => format!("{} {label}: {what}", if action == "pause" { "Durdu" } else { "Çalıyor" }) });
+            let what = if group.len() > 1 { tf("{0} yer", &[&(group.len())]) } else { first.title.clone() };
+            say(match failed { Some(e) => format!("{label}: {e}"), None => format!("{} {label}: {what}", if action == "pause" { tr("Durdu") } else { tr("Çalıyor") }) });
         }
     }
 }
@@ -328,7 +329,7 @@ pub fn mixer() -> Result<Vec<Channel>, String> {
 }
 #[tauri::command(async)]
 pub fn set_volume(name: String, volume: f32, muted: bool) -> Result<(), String> {
-    if crate::quiet() && !name.to_lowercase().starts_with("ties") { return Err("Testler başka programların sesine dokunmaz".into()); }
+    if crate::quiet() && !name.to_lowercase().starts_with("ties") { return Err(tr("Testler başka programların sesine dokunmaz").into()); }
     for (_, _, v) in channels().map_err(|e| e.message())?.into_iter().filter(|c| c.0.eq_ignore_ascii_case(&name)) {
         unsafe { v.SetMasterVolume(volume.clamp(0.0, 1.0), std::ptr::null()).and_then(|_| v.SetMute(muted, std::ptr::null())).map_err(|e| e.message())?; }
     }

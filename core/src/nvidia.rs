@@ -1,5 +1,6 @@
 //! NVIDIA's own per-game profiles, the ones behind its control panel, through the public NVAPI functions (github.com/NVIDIA/nvapi, MIT).
 //! Only settings the user has set count here: what NVIDIA ships for a game reads as None, and None brings exactly that back.
+use crate::lang::{tf, tr};
 use crate::ffi::{self, Ptr};
 use std::{ffi::c_void, path::{Path, PathBuf}, ptr::null_mut, sync::{Mutex, OnceLock}};
 
@@ -41,12 +42,12 @@ pub fn present() -> bool { api().is_some() }
 struct Session { api: &'static Api, h: Ptr, file: Option<PathBuf> }
 impl Drop for Session { fn drop(&mut self) { unsafe { call!(self.api, 0xdad9_cff8, self.h => Ptr); } } }
 fn check(what: &str, code: i32) -> Result<(), String> {
-    match code { 0 => Ok(()), -137 | -175 => Err("NVIDIA sürücüsü yönetici izni istiyor".into()), c => Err(format!("NVIDIA sürücüsü kabul etmedi ({what} {c})")) }
+    match code { 0 => Ok(()), -137 | -175 => Err(tr("NVIDIA sürücüsü yönetici izni istiyor").into()), c => Err(tf("NVIDIA sürücüsü kabul etmedi ({0} {1})", &[&what, &c])) }
 }
 impl Session {
     /// `file`: tests work on a copy instead of the driver's own store.
     fn open(file: Option<&Path>) -> Result<Session, String> {
-        let api = api().ok_or("NVIDIA sürücüsü bulunamadı")?;
+        let api = api().ok_or(tr("NVIDIA sürücüsü bulunamadı"))?;
         let mut h: Ptr = null_mut();
         unsafe {
             check("oturum", call!(api, 0x0694_d52e, &mut h => *mut Ptr))?;
@@ -72,7 +73,7 @@ impl Session {
         let mut s = blank::<Setting>(1);
         match unsafe { call!(self.api, 0x73bf_8338, self.h => Ptr, p => Ptr, id => u32, &mut *s => *mut Setting) } {
             c if NOT_FOUND.contains(&c) => Ok(None),
-            c => check("ayar okuma", c).map(|_| (s.location == 0 && s.predefined == 0).then_some(s.value[0])),
+            c => check(tr("ayar okuma"), c).map(|_| (s.location == 0 && s.predefined == 0).then_some(s.value[0])),
         }
     }
     fn create(&self, exe: &str) -> Result<Ptr, String> {
@@ -86,7 +87,7 @@ impl Session {
             }
             let mut app = blank::<AppInfo>(4);
             (app.name, app.friendly) = (*name(&path(exe)), *name(exe.rsplit('\\').next().unwrap_or(exe)));
-            check("oyun ekleme", call!(self.api, 0x4347_a9de, self.h => Ptr, p => Ptr, &mut *app => *mut AppInfo))?;
+            check(tr("oyun ekleme"), call!(self.api, 0x4347_a9de, self.h => Ptr, p => Ptr, &mut *app => *mut AppInfo))?;
         }
         Ok(p)
     }
@@ -111,13 +112,13 @@ pub fn write(file: Option<&Path>, exe: &str, id: u32, value: Option<u32>) -> Res
         if let Some(v) = value {
             let mut x = blank::<Setting>(1);
             (x.id, x.value[0]) = (id, v);
-            check("ayar yazma", call!(s.api, 0x577d_d202, s.h => Ptr, p => Ptr, &mut *x => *mut Setting))?;
+            check(tr("ayar yazma"), call!(s.api, 0x577d_d202, s.h => Ptr, p => Ptr, &mut *x => *mut Setting))?;
         } else {
             let c = call!(s.api, 0xe4a2_6362, s.h => Ptr, p => Ptr, id => u32);
-            if !NOT_FOUND.contains(&c) { check("ayar silme", c)?; }
+            if !NOT_FOUND.contains(&c) { check(tr("ayar silme"), c)?; }
             // A profile we made and that holds nothing any more goes too.
             let mut info = blank::<Profile>(1);
-            if call!(s.api, 0x61cd_6fd6, s.h => Ptr, p => Ptr, &mut *info => *mut Profile) == 0 && info.predefined == 0 && info.settings == 0 && ffi::text(&info.name).ends_with(OURS) { check("profil silme", call!(s.api, 0x1709_3206, s.h => Ptr, p => Ptr))?; }
+            if call!(s.api, 0x61cd_6fd6, s.h => Ptr, p => Ptr, &mut *info => *mut Profile) == 0 && info.predefined == 0 && info.settings == 0 && ffi::text(&info.name).ends_with(OURS) { check(tr("profil silme"), call!(s.api, 0x1709_3206, s.h => Ptr, p => Ptr))?; }
         }
     }
     s.save()

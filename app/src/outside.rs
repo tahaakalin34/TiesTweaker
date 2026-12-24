@@ -1,6 +1,7 @@
 //! The browser the user already has open. "Tarayıcında aç" goes there: first to a tab that is already on that site, else a new one
 //! in the browser used last, else the default browser. Tabs are read by their names in the browser's own tab strip, never from the page.
 //! Only when the user asks an old song to go on, the play button of that one page is looked up and pressed.
+use ties_core::lang::{tf, tr};
 use crate::{lock, media, screens};
 use std::{collections::VecDeque, os::windows::process::CommandExt, path::Path, sync::{atomic::{AtomicIsize, Ordering::Relaxed}, Mutex}, time::{Duration, Instant}};
 use tauri::{AppHandle, Url};
@@ -96,7 +97,7 @@ fn press_play(window: isize) -> bool {
             let mut best: Option<(i32, IUIAutomationElement)> = None;
             if let Some(l) = found { for i in 0..l.Length().unwrap_or(0) {
                 let Ok(e) = l.GetElement(i) else { continue };
-                if !["Çal", "Oynat", "Play", "Abspielen", "Lecture", "Reproducir"].contains(&name(&e).trim()) || !e.CurrentIsEnabled().is_ok_and(|b| b.as_bool()) { continue; }
+                if ![tr("Çal"), "Oynat", "Play", "Abspielen", "Lecture", "Reproducir"].contains(&name(&e).trim()) || !e.CurrentIsEnabled().is_ok_and(|b| b.as_bool()) { continue; }
                 let at = e.CurrentBoundingRectangle().map(|r| r.bottom).unwrap_or(0);
                 if best.as_ref().is_none_or(|b| at >= b.0) { best = Some((at, e)); }
             } }
@@ -112,7 +113,7 @@ static USED: AtomicIsize = AtomicIsize::new(0);
 fn start(exe: &str, url: &str) -> Result<(), String> {
     let mut c = std::process::Command::new(exe);
     // Tests never reach the user's own browser: they bring one with a profile of its own.
-    if crate::quiet() { c.arg(format!("--user-data-dir={}", std::env::var("TIES_EDGE_PROFILE").map_err(|_| "Testler tarayıcı açmaz")?)); }
+    if crate::quiet() { c.arg(format!("--user-data-dir={}", std::env::var("TIES_EDGE_PROFILE").map_err(|_| tr("Testler tarayıcı açmaz"))?)); }
     c.arg(url).creation_flags(0x0800_0000).spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 /// Opens `url`, or goes to the tab that is already there. True = it was already there.
@@ -120,7 +121,7 @@ fn go(url: &Url, site: &str, last: &str) -> Result<bool, String> {
     if let Some(w) = to_tab(site, last) { USED.store(w, Relaxed); return Ok(true); }
     match open().first() {
         Some(o) => { start(&o.exe, url.as_str())?; USED.store(o.window, Relaxed); }
-        None if crate::quiet() => return Err("Testler tarayıcı açmaz".into()),
+        None if crate::quiet() => return Err(tr("Testler tarayıcı açmaz").into()),
         None => { crate::host::start(url.as_str(), "", "")?; USED.store(0, Relaxed); }
     }
     Ok(false)
@@ -143,7 +144,7 @@ fn stay(app: &AppHandle) {
 pub struct Went { there: bool, stayed: bool }
 #[tauri::command(async)]
 pub fn outside_open(app: AppHandle, url: String) -> Result<Went, String> {
-    let u = Url::parse(&url).ok().filter(|u| u.scheme() == "https").ok_or("Bu adres açılamıyor")?;
+    let u = Url::parse(&url).ok().filter(|u| u.scheme() == "https").ok_or(tr("Bu adres açılamıyor"))?;
     let site = media::site_of(u.as_str());
     let stayed = screens::on_top(&app).is_some();
     let there = go(&u, &site, &media::last_title(&site))?;
@@ -153,7 +154,7 @@ pub fn outside_open(app: AppHandle, url: String) -> Result<Went, String> {
 fn bring() -> Result<(), String> {
     let used = USED.load(Relaxed);
     let all = open();
-    let w = all.iter().find(|o| o.window == used).or(all.first()).ok_or("Açık tarayıcı yok")?.window as windows_sys::Win32::Foundation::HWND;
+    let w = all.iter().find(|o| o.window == used).or(all.first()).ok_or(tr("Açık tarayıcı yok"))?.window as windows_sys::Win32::Foundation::HWND;
     if !crate::quiet() { unsafe { if IsIconic(w) != 0 { ShowWindow(w, SW_RESTORE); } SetForegroundWindow(w); } }
     Ok(())
 }
@@ -168,7 +169,7 @@ pub fn resume(app: &AppHandle, site: &str, url: &str, last: &str) -> Result<(), 
     let there = go(&Url::parse(url).map_err(|e| e.to_string())?, site, last)?;
     if !there { stay(app); std::thread::sleep(Duration::from_millis(2500)); }
     let w = match USED.load(Relaxed) { 0 => open().first().map(|o| o.window), w => Some(w) };
-    if w.is_some_and(press_play) { Ok(()) } else { Err(format!("{site} açık ama çal düğmesine ulaşılamadı. Tarayıcıya geçip oradan başlat.")) }
+    if w.is_some_and(press_play) { Ok(()) } else { Err(tf("{0} açık ama çal düğmesine ulaşılamadı. Tarayıcıya geçip oradan başlat.", &[&site])) }
 }
 
 #[cfg(test)]

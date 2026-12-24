@@ -10,7 +10,7 @@ Thanks for looking in. **Pull requests are open to everyone**, in English or Tur
 For something big, open an issue first so nobody works in vain.
 
 ## Good first steps
-- **English interface.** All texts are in `ui/js`, `ui/*.html`, `core/src/tweaks.rs` and `core/src/rules.rs`.
+- **Languages.** Read the app in yours and fix what sounds odd, or [add a new one](#languages).
 - **Trying it on other machines:** AMD cards, Windows 10, HDR, two screens. A report is a contribution too.
 - Unticked lines in [docs/OZELLIKLER.md](docs/OZELLIKLER.md) (Turkish).
 
@@ -28,7 +28,18 @@ node --test cloud/test/worker.test.mjs
 | `core/` | Reads the hardware, knows the tweaks, keeps the log. No window. |
 | `app/` | The Tauri app: windows, overlay, clips, browser, music. |
 | `ui/` | HTML, CSS and JavaScript, no framework, no build step. |
+| `lang/` | One file per language. |
 | `cloud/` | The community server (Cloudflare Workers and D1). |
+
+## Languages
+The code is written in Turkish, and the Turkish sentence is also the key: `"Yeniden tara": "Scan again"`. To fix a translation, change the right-hand side in `lang/<code>.json`.
+
+**A new language** takes three steps: copy `lang/en.json` to `lang/<code>.json` and translate the right-hand sides, add one line to `ALL` in `core/src/lang.rs`, and add its name to `NAMES` in `ui/js/settings.js`.
+
+- `{0}` is a part the app fills in. It may move, but it must stay. `{0|game|games}` picks a word for one and for more.
+- `§` in a key only tells two meanings apart. Never write it in a translation.
+- Do not add `<`, `>`, `"` or a backtick the Turkish text does not have.
+- New text in the code goes through ``T`…` `` in JavaScript and `tr` or `tf` in Rust, and gets a line in every file. `cargo test` checks that all files match.
 
 ## House rules
 These protect people's PCs, so a change that breaks one is not merged:
@@ -51,6 +62,8 @@ By sending a change you agree that it is published under [GPLv3](LICENSE).
 3. `main` dalına pull request aç. Kullanıcı için ne değiştiğini ve nasıl denediğini yaz, görünüm değiştiyse resim ekle.
 
 Büyük bir şey yapacaksan önce issue aç ki emeğin boşa gitmesin. Kod yazmıyorsan da işe yararsın: AMD kartta, Windows 10'da ya da HDR ekranda deneyip sonucu yazman bizim için değerli. Sırada bekleyen işler [docs/OZELLIKLER.md](docs/OZELLIKLER.md) dosyasındaki işaretsiz satırlar.
+
+**Çeviri:** Kod Türkçe yazılır, Türkçe cümle aynı zamanda anahtardır. Bir çeviriyi düzeltmek için `lang/` klasöründeki dosyada satırın sağ tarafını değiştir. Yeni dil için `lang/en.json` dosyasını kopyalayıp çevir, `core/src/lang.rs` içindeki `ALL` listesine ve `ui/js/settings.js` içindeki `NAMES` listesine birer satır ekle. `{0}` gibi parçalar yer değiştirebilir ama silinemez. `cargo test` eksikleri söyler.
 
 **Değişmeyen kurallar:** plasebo ayar yok (kaynak ya da ölçüm iste), her şey geri alınabilir, arayüz yönetici olarak çalışmaz, Defender ve Windows Update kapatılmaz, oyuna kod sokulmaz, telemetri ve reklam yok.
 

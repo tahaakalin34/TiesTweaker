@@ -1,5 +1,6 @@
 //! Keeps the last seconds of a game's window in memory, already compressed by the graphics card, and writes them to an mp4 on demand.
 //! The picture comes from Windows' own window capture and the sound from what the speakers play: nothing is put inside the game.
+use ties_core::lang::{tf, tr};
 use crate::lock;
 use std::{collections::VecDeque, mem::ManuallyDrop, path::Path, sync::{atomic::{AtomicBool, Ordering::Relaxed}, Arc, Mutex}, thread::JoinHandle, time::{Duration, Instant}};
 use windows::{core::*, Foundation::TypedEventHandler, Graphics::{Capture::*, DirectX::{Direct3D11::IDirect3DDevice, DirectXPixelFormat}, SizeInt32}, Win32::{
@@ -61,7 +62,7 @@ impl Recorder {
         if let Some(e) = &r.error { return Err(e.clone()); }
         let from = r.video.back().map_or(0, |p| p.at - self.want.seconds as i64 * SEC);
         // A film can only begin at a full picture: the last one before the wanted moment, or else the first there is.
-        let first = r.video.iter().rposition(|p| p.key && p.at <= from).or_else(|| r.video.iter().position(|p| p.key)).ok_or("Henüz kayıt yok, birkaç saniye sonra tekrar dene")?;
+        let first = r.video.iter().rposition(|p| p.key && p.at <= from).or_else(|| r.video.iter().position(|p| p.key)).ok_or(tr("Henüz kayıt yok, birkaç saniye sonra tekrar dene"))?;
         Ok(Take {
             video: r.video.iter().skip(first).map(|p| Packet { at: p.at, key: p.key, data: p.data.clone() }).collect(),
             sound: [&r.sound, &r.mic].map(|q| q.iter().map(|c| Chunk { at: c.at, data: c.data.clone() }).collect()),
@@ -116,7 +117,7 @@ fn encoder(g: &Gpu, s: &Shape) -> Result<IMFTransform> {
         MFTEnumEx(MFT_CATEGORY_VIDEO_ENCODER, MFT_ENUM_FLAG_HARDWARE | MFT_ENUM_FLAG_SORTANDFILTER, None, Some(&out), &mut list, &mut n)?;
         let all: Vec<IMFActivate> = (0..n as usize).filter_map(|i| std::ptr::read(list.add(i))).collect();
         CoTaskMemFree(Some(list as _));
-        let mut last = Error::new(MF_E_TOPO_CODEC_NOT_FOUND, "Ekran kartında video kodlayıcı bulunamadı");
+        let mut last = Error::new(MF_E_TOPO_CODEC_NOT_FOUND, tr("Ekran kartında video kodlayıcı bulunamadı"));
         for a in all {
             let tried = (|| -> Result<IMFTransform> {
                 let t: IMFTransform = a.ActivateObject()?;
@@ -400,8 +401,8 @@ impl Take {
     pub fn write(self, file: &Path) -> std::result::Result<Saved, String> {
         ready();
         let part = file.with_extension("part.mp4");
-        let done = self.put(&part).map_err(|e| format!("Klip yazılamadı: {}", e.message()));
-        let done = done.and_then(|s| std::fs::rename(&part, file).map(|_| s).map_err(|e| format!("Klip yazılamadı: {e}")));
+        let done = self.put(&part).map_err(|e| tf("Klip yazılamadı: {0}", &[&(e.message())]));
+        let done = done.and_then(|s| std::fs::rename(&part, file).map(|_| s).map_err(|e| tf("Klip yazılamadı: {0}", &[&e])));
         if done.is_err() { let _ = std::fs::remove_file(&part); }
         done.map(|seconds| Saved { seconds, w: self.shape.w, h: self.shape.h, picture: self.picture })
     }
@@ -485,7 +486,7 @@ pub fn cut(src: &Path, dst: &Path, from: f64, to: f64) -> std::result::Result<f6
         w.Finalize()?;
         Ok(last as f64 / SEC as f64)
     } })();
-    done.map_err(|e| { let _ = std::fs::remove_file(dst); format!("Klip kesilemedi: {}", e.message()) })
+    done.map_err(|e| { let _ = std::fs::remove_file(dst); tf("Klip kesilemedi: {0}", &[&(e.message())]) })
 }
 
 #[cfg(test)]

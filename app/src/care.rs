@@ -1,4 +1,5 @@
 //! Two things looked after while a game runs: how hot the graphics card gets, and how loud every program is.
+use ties_core::lang::{tf, tr};
 use crate::{base, lock, media::{self, Channel}, screens, Prefs};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, sync::Mutex, time::{Duration, Instant}};
@@ -35,7 +36,7 @@ pub fn heat(app: &AppHandle, prefs: &Prefs, playing: Option<&str>) {
     let (now, limit) = (degrees(), limit(prefs));
     if !fever(f, now, limit) { return; }
     let (d, laptop) = (now.unwrap_or(0.0).round() as u32, scan::laptop());
-    screens::flash(app, &format!("Ekran kartı {d}°. {}", if laptop { "Serin mod ya da FPS sınırı yardım eder." } else { "Fanlara bak ya da FPS sınırı koy." }));
+    screens::flash(app, &tf("Ekran kartı {0}°. {1}", &[&d, &(if laptop { tr("Serin mod ya da FPS sınırı yardım eder.") } else { tr("Fanlara bak ya da FPS sınırı koy.") })]));
     let _ = app.emit("heat", Heat { name: name.into(), degrees: d, limit, laptop });
 }
 #[derive(Serialize)]

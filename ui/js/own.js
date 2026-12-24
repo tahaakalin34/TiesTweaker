@@ -16,7 +16,7 @@
   /** Rebuilds a theme from only what is allowed; null when it is not one. */
   function clean(raw) {
     if (!raw || typeof raw !== 'object' || raw.v !== 1 || COLORS.some(k => typeof raw[k] !== 'string' || !HEX.test(raw[k]))) return null;
-    const t = { v: 1, name: String(raw.name || '').normalize('NFC').replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24) || 'Adsız tema' };
+    const t = { v: 1, name: String(raw.name || '').normalize('NFC').replace(/[\p{C}<>]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24) || T('Adsız tema') };
     COLORS.forEach(k => { t[k] = raw[k].toUpperCase(); });
     for (const k in LISTS) t[k] = LISTS[k].includes(raw[k]) ? raw[k] : LISTS[k][0];
     t.radius = Number.isFinite(raw.radius) ? Math.max(0, Math.min(20, Math.round(raw.radius))) : 8;

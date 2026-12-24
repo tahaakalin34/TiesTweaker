@@ -98,7 +98,7 @@ Biten ve sırada olan her şey. İşaretsiz satırlar henüz yok, birini yapmak 
 - [x] Düşüş Alarmı: önceki en az 3 seansa ya da ölçüme göre belirgin yavaşlamayı ve arada ne değiştiğini gösterir
 - [x] İkisi de kapalı gelir. Köşedeki kart bir kez sorar, "Hayır" denince Ayarlar'daki yerini söyler ve bir daha çıkmaz
 - [x] İlk açılış tanıtımı (Ayarlar > Genel'den yeniden açılır)
-- [x] Tanıtım, düğme ve üstüne gelme sesleri: her temanın kendi sesi, Ayarlar > Genel'den kapanır
+- [x] Tanıtım, düğme ve üstüne gelme sesleri: her temanın kendi sesi, Ayarlar > Genel'den kapanır. "Sesleri yumuşat" açık gelir, konsol ve overlay sesleri kapalı gelir
 - [x] Check-up uyarısı çarpıyla gizlenir, kötüleşirse kendiliğinden geri gelir
 - [x] Oyun ekleme: ada göre arama (sadece gerçek programlar, kısayol değil) ya da dosyadan seçme
 - [ ] Rig Karnesi (PNG), Efsane Avcısı
@@ -112,4 +112,6 @@ Biten ve sırada olan her şey. İşaretsiz satırlar henüz yok, birini yapmak 
 - [x] Oyunlarda kapak ve kompakt görünüm; logo ve görev çubuğu simgesi temaya uyar
 - [x] Menü solda, solda dar ya da üstte. Aranabilir gelişmiş ayarlar
 - [x] Temaya uyan başlık çubuğu
-- [ ] Türkçe ve İngilizce
+- [x] Altı dil: Türkçe, İngilizce, Almanca, İspanyolca, Fransızca, İtalyanca. Kendiliğinden Windows'un dili, Ayarlar > Genel ya da ilk tanıtımdan seçilir
+- [ ] Çevirileri anadili o dil olan birinin okuması
+- [ ] Portekizce (Brezilya), Rusça, Lehçe

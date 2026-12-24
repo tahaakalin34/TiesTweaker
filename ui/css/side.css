@@ -89,6 +89,7 @@ body:has(.offer) .toast{bottom:230px}
 .tour-mark{display:none;width:72px;margin-bottom:22px}
 .hello .tour-mark{display:block}
 .tour-mark svg{display:block;width:100%;height:auto}
+.tour-lang{margin-top:14px}.tour-lang[hidden]{display:none}
 .tour-foot{display:flex;align-items:center;gap:8px;margin-top:22px}
 .tour-foot [hidden]{display:none}
 .steps{display:flex;align-items:flex-end;gap:4px;height:16px;margin-right:auto}

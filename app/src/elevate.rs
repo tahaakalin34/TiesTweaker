@@ -1,4 +1,5 @@
 //! Starts this same program through the Windows admin prompt and waits for it.
+use ties_core::lang::tr;
 use std::{ffi::c_void, os::windows::ffi::OsStrExt, ptr::null_mut};
 
 type Ptr = *mut c_void;
@@ -22,7 +23,7 @@ pub const FAILED: &str = "Yönetici yardımcısı işi tamamlayamadı";
 /// `args` are fixed words, catalog ids or numbers, so they never need quoting.
 pub fn run(args: &[&str], max_seconds: u32) -> Result<(), String> {
     // Tests write to a throwaway key, so they need no rights, and nobody would be there to answer the prompt.
-    if crate::quiet() { return match args[1] { "set" | "undo" | "boot" if crate::sandbox_web().is_some() => crate::elevated(&args[1..].iter().map(|a| a.to_string()).collect::<Vec<_>>()), _ => Err(FAILED.into()) }; }
+    if crate::quiet() { return match args[1] { "set" | "undo" | "boot" if crate::sandbox_web().is_some() => crate::elevated(&args[1..].iter().map(|a| a.to_string()).collect::<Vec<_>>()), _ => Err(tr(FAILED).into()) }; }
     let exe: Vec<u16> = std::env::current_exe().map_err(|e| e.to_string())?.as_os_str().encode_wide().chain([0]).collect();
     let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
     let (verb, params) = (wide("runas"), wide(&args.join(" ")));
@@ -35,13 +36,13 @@ pub fn run(args: &[&str], max_seconds: u32) -> Result<(), String> {
     unsafe {
         if ShellExecuteExW(&mut info) == 0 {
             let e = std::io::Error::last_os_error();
-            return Err(if e.raw_os_error() == Some(CANCELLED) { "Yönetici izni verilmedi, hiçbir şey değişmedi".into() } else { e.to_string() });
+            return Err(if e.raw_os_error() == Some(CANCELLED) { tr("Yönetici izni verilmedi, hiçbir şey değişmedi").into() } else { e.to_string() });
         }
-        if info.process.is_null() { return Err("Yardımcı başlatılamadı".into()); }
+        if info.process.is_null() { return Err(tr("Yardımcı başlatılamadı").into()); }
         let mut code = 1;
         let waited = WaitForSingleObject(info.process, max_seconds * 1000);
         GetExitCodeProcess(info.process, &mut code);
         CloseHandle(info.process);
-        if waited == 0 && code == 0 { Ok(()) } else { Err(FAILED.into()) }
+        if waited == 0 && code == 0 { Ok(()) } else { Err(tr(FAILED).into()) }
     }
 }

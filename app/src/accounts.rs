@@ -1,6 +1,7 @@
 //! Being signed in in the built-in browser. After the user's yes, sign-ins are copied from Firefox and its relatives; browsers that lock
 //! theirs (Edge, Chrome…) are left alone and the user signs in once. Cookies go straight from that browser's file into our own browser
 //! profile: they are never logged, shown, kept elsewhere or sent anywhere.
+use ties_core::lang::tr;
 use crate::{base, browser, lock, media, Prefs};
 use serde::Serialize;
 use std::{collections::BTreeMap, path::PathBuf, sync::{mpsc, Mutex}, time::Duration};
@@ -74,7 +75,7 @@ pub fn accounts(app: AppHandle) -> Accounts {
 #[tauri::command(async)]
 pub fn accounts_from(app: AppHandle, browser: String) -> Result<Accounts, String> {
     let (r, l) = homes();
-    let b = cookies::browsers(&r, &l).into_iter().find(|b| b.name == browser).ok_or("Bu tarayıcı bulunamadı")?;
+    let b = cookies::browsers(&r, &l).into_iter().find(|b| b.name == browser).ok_or(tr("Bu tarayıcı bulunamadı"))?;
     Prefs::patch(serde_json::json!({ "browserFrom": b.name }))?;
     if b.copy {
         let (plain, rest): (Vec<Cookie>, Vec<Cookie>) = cookies::read(b.name, &r, &base())?.into_iter().partition(|c| c.host.trim_start_matches('.').ends_with("spotify.com"));
@@ -103,7 +104,7 @@ fn put(app: &AppHandle, bare: bool, list: Vec<Cookie>) -> Result<(), String> {
         })();
         let _ = tx.send(done.map_err(|e| e.message()));
     }).map_err(|e| e.to_string())?;
-    rx.recv_timeout(Duration::from_secs(15)).map_err(|_| "Tarayıcı cevap vermedi")??;
+    rx.recv_timeout(Duration::from_secs(15)).map_err(|_| tr("Tarayıcı cevap vermedi"))??;
     let (tx, rx) = mpsc::channel();
     let mine: Vec<_> = SERVICES.iter().filter(|s| (s.0 == "Spotify") == bare).collect();
     for s in &mine { let (tx, name, marks) = (tx.clone(), s.0, s.3); names(&v, s.1, move |n| { let _ = tx.send((name, n.iter().any(|x| marks.contains(&x.as_str())))); }); }

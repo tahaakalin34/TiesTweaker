@@ -1,5 +1,6 @@
 //! Follows the installed games. When one opens or closes: its profile, the close list, steady Wi-Fi, frameless full screen,
 //! memory and the corner display. Games are only recognised by their program path; they are never opened or changed inside.
+use ties_core::lang::tr;
 use crate::{borderless::{self, Outcome}, engine, host, lock, screens, App, Prefs};
 use serde::Serialize;
 use std::{collections::HashMap, time::{Duration, Instant}};
@@ -57,7 +58,7 @@ fn tick(app: &AppHandle, prefs: &Prefs, w: &mut Watch) {
         let mut notes = vec![];
         if before.is_empty() { opened(prefs, &state, w, &all, &mut notes); }
         if let Some(g) = find(id).filter(|g| g.borderless.unwrap_or(prefs.borderless == "all")) {
-            if games::guarded(g) { notes.push("Hile koruması var, penceresine dokunulmadı. Çerçevesiz modu oyunun kendi ayarından seç.".into()); } else { w.frames.insert(id.clone(), (20, 0)); }
+            if games::guarded(g) { notes.push(tr("Hile koruması var, penceresine dokunulmadı. Çerçevesiz modu oyunun kendi ayarından seç.").into()); } else { w.frames.insert(id.clone(), (20, 0)); }
         }
         tell(id, name, true, notes);
     }
@@ -72,7 +73,7 @@ fn tick(app: &AppHandle, prefs: &Prefs, w: &mut Watch) {
         match borderless::apply(*pid) {
             Outcome::Wait => return true, // no window yet: rounds only count once there is one
             Outcome::Done => *undone += 1,
-            Outcome::Refused => { tell(id, name, true, vec!["Oyun çerçevesiz moda geçmeyi kabul etmedi".into()]); return false }
+            Outcome::Refused => { tell(id, name, true, vec![tr("Oyun çerçevesiz moda geçmeyi kabul etmedi").into()]); return false }
             Outcome::Already => {}
         }
         *left -= 1;
@@ -103,11 +104,11 @@ fn opened(prefs: &Prefs, state: &App, w: &mut Watch, all: &[Game], notes: &mut V
             let done = ram::close(&names, &folders, false);
             if keep { *lock(&slot) = paths.into_iter().filter(|p| done.iter().any(|d| d.left == 0 && p.to_lowercase().ends_with(&format!("\\{}", d.name.to_lowercase())))).collect(); }
         });
-        notes.push("Listendeki programlar kapatılıyor".into());
+        notes.push(tr("Listendeki programlar kapatılıyor").into());
     }
     if engine().state_of("timer") == Ok(true) { cores::fine_clock(true); w.clock = true; }
     if prefs.steady_wifi && lock(&state.wifi).is_none() {
-        if let Ok(s) = net::SteadyWifi::start() { *lock(&state.wifi) = Some(s); w.wifi = true; notes.push("Sabit Wi-Fi açıldı".into()); }
+        if let Ok(s) = net::SteadyWifi::start() { *lock(&state.wifi) = Some(s); w.wifi = true; notes.push(tr("Sabit Wi-Fi açıldı").into()); }
     }
 }
 /// The last game closed.

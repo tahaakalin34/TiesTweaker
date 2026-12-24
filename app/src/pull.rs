@@ -1,5 +1,6 @@
 //! "İçeri al": what plays in another browser goes on in our own player. Windows only tells us its title, so the address is read
 //! from that browser's address bar, once, when the user asks for it. That works while the tab is in front of its window.
+use ties_core::lang::tr;
 use crate::{browser, media};
 use serde::Serialize;
 use std::collections::VecDeque;
@@ -65,11 +66,11 @@ fn guess(title: &str, artist: &str, site: &str) -> Option<Url> {
 pub struct Pulled { exact: bool }
 #[tauri::command(async)]
 pub fn media_pull(app: AppHandle, id: String, pop: Option<bool>) -> Result<Pulled, String> {
-    if media::outside(&id) { return Err("Testler başka programların videosuna dokunmaz".into()); }
-    let p = media::media_now(app.clone())?.into_iter().find(|p| p.id == id).ok_or("Bu oynatıcı kapanmış")?;
+    if media::outside(&id) { return Err(tr("Testler başka programların videosuna dokunmaz").into()); }
+    let p = media::media_now(app.clone())?.into_iter().find(|p| p.id == id).ok_or(tr("Bu oynatıcı kapanmış"))?;
     let (url, exact) = match address_of(&p.title, &p.site) {
         Some(u) => (from(u, p.position, p.length), true),
-        None => (guess(&p.title, &p.artist, &p.site).ok_or("Adresi okunamadı. O sekmeyi tarayıcıda öne getirip tekrar dene.")?, false),
+        None => (guess(&p.title, &p.artist, &p.site).ok_or(tr("Adresi okunamadı. O sekmeyi tarayıcıda öne getirip tekrar dene."))?, false),
     };
     if pop == Some(true) { browser::pop_open(app.clone(), Some(url.to_string()), None)?; } else { browser::dock_open(app.clone(), url.to_string(), Some(crate::screens::over(&app)))?; }
     let _ = media::media_do(app, id, "pause".into(), None);

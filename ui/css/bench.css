@@ -83,8 +83,8 @@
 .lever-arm{position:absolute;left:5px;right:5px;top:6px;height:30px;border:2px solid var(--line);border-radius:9px;transform:translateY(42px);
   background:repeating-linear-gradient(180deg,rgba(0,0,0,.16) 0 2px,transparent 2px 6px),linear-gradient(180deg,#F0ECE4,#A9A294);box-shadow:0 3px 0 rgba(0,0,0,.35);transition:transform .16s cubic-bezier(.3,1.5,.5,1)}
 .lever[aria-checked=true] .lever-arm{transform:none;background:repeating-linear-gradient(180deg,rgba(0,0,0,.16) 0 2px,transparent 2px 6px),var(--accent)}
-.lever-text::before{content:"BOŞTA";font:400 11px/1 var(--f-label);color:var(--muted)}
-.lever[aria-checked=true] .lever-text::before{content:"DEVREDE";color:var(--text)}
+.lever-text::before{content:var(--w-idle);font:400 11px/1 var(--f-label);color:var(--muted)}
+.lever[aria-checked=true] .lever-text::before{content:var(--w-busy);color:var(--text)}
 .lever[aria-busy] .lever-arm{animation:rattle .12s linear infinite}
 .lever:disabled{opacity:.45;cursor:not-allowed}
 @keyframes rattle{50%{margin-top:3px}}

@@ -1,4 +1,5 @@
 //! Finds installed games and keeps one profile per game. Looking for games only reads.
+use crate::lang::tr;
 use crate::procs;
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, HashMap, VecDeque}, path::{Path, PathBuf}};
@@ -27,7 +28,7 @@ pub struct Store { pub file: PathBuf }
 impl Store {
     pub fn load(&self) -> Result<Vec<Game>, String> {
         match std::fs::read(&self.file) {
-            Ok(b) => serde_json::from_slice(&b).map_err(|_| "Oyun profilleri dosyası bozuk".into()),
+            Ok(b) => serde_json::from_slice(&b).map_err(|_| tr("Oyun profilleri dosyası bozuk").into()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(vec![]),
             Err(e) => Err(e.to_string()),
         }
@@ -91,7 +92,7 @@ pub fn start(g: &Game) -> Result<Start, String> {
         "xbox" => { let h = Path::new(&g.dir).join("gamelaunchhelper.exe"); if h.is_file() { return Ok(Start { target: h.to_string_lossy().into(), args: String::new(), dir: g.dir.clone() }); } }
         _ => {}
     }
-    if !Path::new(&g.exe).is_file() { return Err("Oyunun dosyası bulunamadı".into()); }
+    if !Path::new(&g.exe).is_file() { return Err(tr("Oyunun dosyası bulunamadı").into()); }
     Ok(Start { target: g.exe.clone(), args: String::new(), dir: if g.dir.is_empty() || store != "gog" { folder(&g.exe) } else { g.dir.clone() } })
 }
 fn riot_client() -> Option<String> {

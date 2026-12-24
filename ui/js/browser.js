@@ -6,11 +6,11 @@
   function draw() {
     const now = v.tabs.find(t => t.label === v.active);
     document.body.classList.toggle('big', v.big);
-    $('#tabs').innerHTML = v.tabs.map(t => `<div class="wtab${t.label === v.active ? ' on' : ''}${t.loading ? ' busy' : ''}"><button type="button" role="tab" aria-selected="${t.label === v.active}" data-tab="${t.label}" title="${esc(t.title)}">${esc(t.title)}</button><button type="button" data-close="${t.label}" aria-label="${esc(t.title)} sekmesini kapat"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8"/></svg></button></div>`).join('');
+    $('#tabs').innerHTML = v.tabs.map(t => `<div class="wtab${t.label === v.active ? ' on' : ''}${t.loading ? ' busy' : ''}"><button type="button" role="tab" aria-selected="${t.label === v.active}" data-tab="${t.label}" title="${esc(t.title)}">${esc(t.title)}</button><button type="button" data-close="${t.label}" aria-label="${T`${esc(t.title)} sekmesini kapat`}"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1 1l8 8M9 1l-8 8"/></svg></button></div>`).join('');
     const a = $('#addr'); if (!typing) a.value = now && !now.url.startsWith('https://duckduckgo.com/?q=') ? now.url : '';
     const b = $('#block'), off = now && now.plain;
-    b.setAttribute('aria-pressed', String(v.block && !off)); b.disabled = !!off; b.title = 'Engelleyici: uBlock Origin Lite';
-    $('span', b).textContent = off ? 'Spotify\'da engelleyici kapalı' : v.block ? 'Reklamlar engelleniyor' : 'Reklam engelleme kapalı';
+    b.setAttribute('aria-pressed', String(v.block && !off)); b.disabled = !!off; b.title = T('Engelleyici: uBlock Origin Lite');
+    $('span', b).textContent = off ? T('Spotify\'da engelleyici kapalı') : v.block ? T('Reklamlar engelleniyor') : T('Reklam engelleme kapalı');
     $('#state').textContent = v.blocker;
   }
   const showMark = () => { $('.mark').innerHTML = AL.mark(document.documentElement.dataset.theme); };

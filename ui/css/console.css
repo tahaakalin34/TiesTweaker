@@ -165,8 +165,8 @@ kbd{display:inline-grid;place-items:center;min-width:30px;height:28px;padding:0 
 .applist button{display:flex;align-items:center;gap:14px;width:100%;padding:9px 12px;border:0;border-radius:8px;background:none;color:var(--text);font:500 17px/1.2 var(--f-ui);text-align:left;cursor:pointer}
 .con .applist button:focus{outline-offset:-3px}
 .applist button:hover{background:var(--field)}
-.applist button::after{content:"Ekle";margin-left:auto;font-size:14px;color:var(--muted)}
-.applist button[aria-pressed=true]::after{content:"Eklendi";color:var(--ok)}
+.applist button::after{content:var(--w-add);margin-left:auto;font-size:14px;color:var(--muted)}
+.applist button[aria-pressed=true]::after{content:var(--w-added);color:var(--ok)}
 .applist i{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:7px;background:var(--field);font-style:normal}
 .applist i img{width:32px;height:32px}
 .applist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

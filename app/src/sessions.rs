@@ -1,5 +1,6 @@
 //! Seans Fişi: one record from the moment a game opens until it closes, then the receipt in the corner.
-use crate::{base, engine, lock, measure, runs, screens, App, Prefs};
+use ties_core::lang::tr;
+use crate::{base, engine, lock, measure, all_runs, screens, App, Prefs};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, io::Read, path::PathBuf, process::Child, sync::{Arc, Mutex}, time::{Duration, Instant}};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -18,8 +19,10 @@ pub struct Open { s: Session, pid: u32, sampler: Sampler, tally: Arc<Mutex<Tally
 #[derive(Serialize, Deserialize)]
 struct Saved { pid: u32, session: Session }
 
-/// Titles of our settings that are on, general ones and those of this game.
-pub fn tweaks_on(g: &Game) -> Vec<String> {
+/// Titles of our settings that are on, general ones and those of this game. In Turkish: they get stored and compared.
+// lang:off
+pub fn tweaks_on(g: &Game) -> Vec<String> { ties_core::lang::plain(|| titles_on(g)) }
+fn titles_on(g: &Game) -> Vec<String> {
     let e = engine();
     let mut on: Vec<String> = e.list().iter().filter(|v| v.on == Some(true)).map(|v| tweaks::title(v.id)).collect();
     on.extend(e.dial_view("cool").iter().chain(tweaks::nvidia_dials(&e.sys, &g.exe).iter().flatten()).filter_map(tweaks::dial_text));
@@ -27,12 +30,13 @@ pub fn tweaks_on(g: &Game) -> Vec<String> {
     on.extend(tweaks::GAME_CATALOG.iter().filter(|t| e.state_of(&format!("{}@{}", t.id, g.exe)) == Ok(true)).map(|t| t.title.to_string()));
     on
 }
+// lang:on
 
 /// Keeps a game on the fast cores from now on, also if it is already open.
 pub fn set_cores(app: &App, id: &str, on: bool) -> Result<(), String> {
     let mut g = crate::game_known(app, id)?;
-    if on && games::guarded(&g) { return Err("Hile korumalı oyunların çekirdeklerine dokunmuyoruz".into()); }
-    if on && cores::choice().is_none() { return Err("Bu işlemcide çekirdeklerin hepsi aynı".into()); }
+    if on && games::guarded(&g) { return Err(tr("Hile korumalı oyunların çekirdeklerine dokunmuyoruz").into()); }
+    if on && cores::choice().is_none() { return Err(tr("Bu işlemcide çekirdeklerin hepsi aynı").into()); }
     let open = crate::games_open(app).get(id).copied();
     g.cores = on;
     crate::store().put(g)?;
@@ -148,7 +152,7 @@ pub fn tick(app: &AppHandle, prefs: &Prefs, all: &[Game], now: &HashMap<String, 
 fn add(state: &App, s: Session) -> Result<u64, String> { let _one = lock(&state.book); let mut b = Book::load(&book_file())?; let id = b.add(s); b.save(&book_file())?; Ok(id) }
 /// Every session in the book, for the badges.
 pub fn all() -> Vec<Session> { Book::load(&book_file()).map(|b| b.sessions).unwrap_or_default() }
-fn alarms(prefs: &Prefs) -> Vec<Alarm> { match (Book::load(&book_file()), runs()) { (Ok(b), Ok(r)) => b.alarms(&r, prefs.alarm_at as f64), _ => vec![] } }
+fn alarms(prefs: &Prefs) -> Vec<Alarm> { match (Book::load(&book_file()), all_runs()) { (Ok(b), Ok(r)) => b.alarms(&r, prefs.alarm_at as f64), _ => vec![] } }
 
 #[derive(Serialize)]
 pub struct Sessions { list: Vec<Session>, alarms: Vec<Alarm>, names: HashMap<String, String>, access: Access }
@@ -173,10 +177,10 @@ pub fn alarm_accept(app: State<App>, game: String, at: u64) -> Result<(), String
 /// Asks Windows once for the right to read frame times, or gives it back.
 #[tauri::command(async)]
 pub fn session_fps(app: AppHandle, on: bool) -> Result<Access, String> {
-    let me = access::me().ok_or("Windows hesabın okunamadı")?;
+    let me = access::me().ok_or(tr("Windows hesabın okunamadı"))?;
     if on && !access::ready() && !access::listed(&me) {
         crate::elevate::run(&["--elevated", "frames", "on", &me], 60)?;
-        if !access::listed(&me) { return Err("Windows izni eklemedi, hiçbir şey değişmedi".into()); }
+        if !access::listed(&me) { return Err(tr("Windows izni eklemedi, hiçbir şey değişmedi").into()); }
         let _ = std::fs::write(mark(), "");
     }
     if !on && mark().exists() {
@@ -191,7 +195,7 @@ pub fn session_fps(app: AppHandle, on: bool) -> Result<Access, String> {
 /// Saves the picture the page drew. The name is ours, the folder is always the same.
 #[tauri::command(async)]
 pub fn receipt_save(app: AppHandle, id: u64, png: Vec<u8>, show: bool) -> Result<String, String> {
-    if png.len() > 20_000_000 || !png.starts_with(b"\x89PNG\r\n\x1a\n") { return Err("Bu bir PNG değil".into()); }
+    if png.len() > 20_000_000 || !png.starts_with(b"\x89PNG\r\n\x1a\n") { return Err(tr("Bu bir PNG değil").into()); }
     let dir = if crate::sandbox().is_some() { base().join("pictures") } else { app.path().picture_dir().map_err(|e| e.to_string())?.join("Ties Tweaker") };
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let file = dir.join(format!("seans-fisi-{id}.png"));

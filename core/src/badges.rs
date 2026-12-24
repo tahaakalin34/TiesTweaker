@@ -1,21 +1,22 @@
 //! Rozetler. They count what really happened (a clip saved, a test finished, hours played), never how many settings were switched.
 //! There is no streak: a day away costs nothing.
+use crate::lang::{tf, tr};
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, path::Path};
 
 pub struct Family { pub id: &'static str, pub title: &'static str, /** `#` becomes the goal */ pub what: &'static str, pub goals: [u64; 3], /** one unit as shown, in counted units */ pub unit: u64 }
 const fn f(id: &'static str, title: &'static str, what: &'static str, goals: [u64; 3], unit: u64) -> Family { Family { id, title, what, goals, unit } }
 pub static FAMILIES: &[Family] = &[
-    f("clip", "Klipçi", "# klip kaydet", [1, 25, 100], 1),
-    f("hours", "Maratoncu", "Uygulama açıkken # saat oyna", [10, 100, 500], 3600),
-    f("days", "Müdavim", "Uygulamayı # ayrı gün kullan", [3, 30, 180], 1),
-    f("games", "Gezgin", "# farklı oyun oyna", [3, 10, 25], 1),
-    f("proof", "Şüpheci", "Kanıt Makinesi'nde # ölçüm yap", [1, 10, 50], 1),
-    f("trial", "Efsane Avcısı", "# riskli ayarı oyununda test et", [1, 4, 10], 1),
-    f("cool", "Soğukkanlı", "Kartın 80 dereceyi geçmeden # uzun seans bitir", [1, 10, 50], 1),
-    f("theme", "Terzi", "# tema tasarla", [1, 5, 15], 1),
-    f("share", "Vitrin", "Toplulukta # tema paylaş", [1, 5, 10], 1),
-    f("likes", "Sevilen", "Temaların toplam # beğeni alsın", [10, 50, 250], 1),
+    f("clip", "Klipçi", "{0} klip kaydet", [1, 25, 100], 1),
+    f("hours", "Maratoncu", "Uygulama açıkken {0} saat oyna", [10, 100, 500], 3600),
+    f("days", "Müdavim", "Uygulamayı {0} ayrı gün kullan", [3, 30, 180], 1),
+    f("games", "Gezgin", "{0} farklı oyun oyna", [3, 10, 25], 1),
+    f("proof", "Şüpheci", "Kanıt Makinesi'nde {0} ölçüm yap", [1, 10, 50], 1),
+    f("trial", "Efsane Avcısı", "{0} riskli ayarı oyununda test et", [1, 4, 10], 1),
+    f("cool", "Soğukkanlı", "Kartın 80 dereceyi geçmeden {0} uzun seans bitir", [1, 10, 50], 1),
+    f("theme", "Terzi", "{0} tema tasarla", [1, 5, 15], 1),
+    f("share", "Vitrin", "Toplulukta {0} tema paylaş", [1, 5, 10], 1),
+    f("likes", "Sevilen", "Temaların toplam {0} beğeni alsın", [10, 50, 250], 1),
 ];
 const TIERS: [&str; 3] = ["bronze", "silver", "gold"];
 
@@ -35,7 +36,7 @@ impl Book {
     pub fn at_least(&mut self, id: &str, n: u64) { let c = self.counts.entry(id.into()).or_default(); *c = n.max(*c); }
     pub fn day(&mut self, now_ms: u64) { let d = now_ms / 86_400_000; if d != self.day { self.day = d; self.add("days", 1); } }
     pub fn game(&mut self, id: &str) { if self.games.len() < 500 && self.games.insert(id.into()) { self.add("games", 1); } }
-    fn won(f: &'static Family, i: usize) -> Won { Won { id: format!("{}:{i}", f.id), family: f.id, title: f.title, what: f.what.replace('#', &f.goals[i].to_string()), tier: TIERS[i] } }
+    fn won(f: &'static Family, i: usize) -> Won { Won { id: format!("{}:{i}", f.id), family: f.id, title: tr(f.title), what: tf(f.what, &[&f.goals[i]]), tier: TIERS[i] } }
     /// What has been reached since the last time, best last.
     pub fn settle(&mut self, now_ms: u64) -> Vec<Won> {
         let mut out = vec![];

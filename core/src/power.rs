@@ -1,4 +1,5 @@
 //! Single values inside a Windows power plan, for example "sleep USB ports". Reads and writes one plan's copy of a value.
+use crate::lang::{tf, tr};
 use crate::ffi::{self, Guid, Ptr};
 use std::ptr::null_mut;
 
@@ -12,15 +13,15 @@ pub fn read(plan: &str, sub: &str, setting: &str, plugged: bool) -> Option<u32> 
     (unsafe { ask(null_mut(), &p, &s, &x, &mut v) } == 0).then_some(v)
 }
 pub fn write(plan: &str, sub: &str, setting: &str, plugged: bool, v: u32) -> Result<(), String> {
-    let ((s, x), p) = (ids(sub, setting).ok_or("Geçersiz güç ayarı")?, Guid::parse(plan).ok_or("Geçersiz güç planı")?);
+    let ((s, x), p) = (ids(sub, setting).ok_or(tr("Geçersiz güç ayarı"))?, Guid::parse(plan).ok_or(tr("Geçersiz güç planı"))?);
     let put = if plugged { ffi::PowerWriteACValueIndex } else { ffi::PowerWriteDCValueIndex };
     match unsafe { put(null_mut(), &p, &s, &x, v) } {
         0 => {}
-        5 => return Err("Windows bu güç ayarını yönetici izni olmadan değiştirtmiyor".into()),
-        e => return Err(format!("Güç ayarı yazılamadı ({e})")),
+        5 => return Err(tr("Windows bu güç ayarını yönetici izni olmadan değiştirtmiyor").into()),
+        e => return Err(tf("Güç ayarı yazılamadı ({0})", &[&e])),
     }
     // Values of the plan in use only count once the plan is set again.
-    if ffi::active_plan() == Some(p) && unsafe { ffi::PowerSetActiveScheme(null_mut(), &p) } != 0 { return Err("Güç planı yenilenemedi".into()); }
+    if ffi::active_plan() == Some(p) && unsafe { ffi::PowerSetActiveScheme(null_mut(), &p) } != 0 { return Err(tr("Güç planı yenilenemedi").into()); }
     Ok(())
 }
 pub fn active() -> Option<String> { ffi::active_plan().map(|g| g.to_string()) }

@@ -1,4 +1,5 @@
 //! Understands what NVIDIA and AMD answer about their newest driver. Pure: the network part lives in the app.
+use crate::lang::tr;
 use serde::Serialize;
 
 #[derive(Serialize, Clone, PartialEq, Debug)]
@@ -47,11 +48,11 @@ pub fn nvidia_product(series_xml: &str, products_xml: &str, name: &str, laptop: 
 }
 
 pub fn nvidia_latest(json: &str, installed: Option<&str>) -> Result<Latest, String> {
-    let v: serde_json::Value = serde_json::from_str(json).map_err(|_| "NVIDIA'dan anlaşılır bir cevap gelmedi")?;
+    let v: serde_json::Value = serde_json::from_str(json).map_err(|_| tr("NVIDIA'dan anlaşılır bir cevap gelmedi"))?;
     let d = &v["IDS"][0]["downloadInfo"];
     let s = |k: &str| d[k].as_str().unwrap_or_default().to_string();
     let (version, url) = (s("Version"), s("DownloadURL"));
-    let file = trusted(&url).ok_or("NVIDIA bu kart için sürücü göstermiyor")?;
+    let file = trusted(&url).ok_or(tr("NVIDIA bu kart için sürücü göstermiyor"))?;
     let page = Some(s("DetailsURL")).filter(|p| p.starts_with("https://www.nvidia.com/")).unwrap_or_else(|| NVIDIA_PAGE.into());
     let newer = installed.and_then(nvidia_version).and_then(|i| Some(number(&version)? > number(&i)?));
     Ok(Latest { security: s("Name").contains("Security"), date: s("ReleaseDateTime"), version, page, url, file, newer })
@@ -62,7 +63,7 @@ pub const INTEL_PAGE: &str = "https://www.intel.com/content/www/us/en/support/de
 
 /// AMD's small installer finds the right driver for the card by itself.
 pub fn amd_latest(html: &str) -> Result<Latest, String> {
-    let url = html.split('"').find(|s| s.starts_with("https://drivers.amd.com/") && s.contains("minimalsetup") && trusted(s).is_some()).ok_or("AMD sayfasında yükleyici bulunamadı")?;
+    let url = html.split('"').find(|s| s.starts_with("https://drivers.amd.com/") && s.contains("minimalsetup") && trusted(s).is_some()).ok_or(tr("AMD sayfasında yükleyici bulunamadı"))?;
     let file = trusted(url).unwrap();
     let version = file.split("edition-").nth(1).and_then(|r| r.split('-').next()).unwrap_or("").to_string();
     Ok(Latest { version, date: String::new(), page: AMD_PAGE.into(), url: url.into(), file, security: false, newer: None })

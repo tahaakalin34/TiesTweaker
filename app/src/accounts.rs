@@ -78,6 +78,7 @@ pub fn accounts(app: AppHandle) -> Accounts {
 /// The user said yes and picked a browser. Copies what may be copied; says how many sites that signed in.
 #[tauri::command(async)]
 pub fn accounts_from(app: AppHandle, browser: String) -> Result<Accounts, String> {
+    if browser != Prefs::load().browser_from { crate::guest::forget_unseen(); }
     if browser.is_empty() { Prefs::patch(serde_json::json!({ "browserFrom": "" }))?; return Ok(accounts(app)); }
     let (r, l) = homes();
     let b = cookies::browsers(&r, &l).into_iter().find(|b| b.name == browser).ok_or(tr("Bu tarayıcı bulunamadı"))?;

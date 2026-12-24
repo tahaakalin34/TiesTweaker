@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0
+- **Spotify inside the panel:** the song that plays with its cover, your playlists, their songs and search, in the overlay's own panel and in every theme. Start a song without leaving the game. The browser you picked runs Spotify's page unseen, with the account signed in there; no Edge window or tab shows up. Also at the side of the main window and in console mode.
+- **Everything opens in the left panel:** YouTube, Kick, Twitch, Discord and other pages no longer open in a frame next to it. The browser's title bar is now under the panel.
+- Esc and the gamepad's back button go one step back first, then close the overlay.
+- Fixed: a page could stay out of sight after switching between sites.
+
+**Türkçe:** Spotify artık panelin içinde: çalan şarkı, çalma listelerin, şarkılar ve arama. Edge penceresi ya da sekmesi görünmez. YouTube, Kick, Twitch ve Discord da sol panelin içinde açılır.
+
 ## 0.11.0
 - **Your Edge or Chrome account, without signing in again:** pick that browser once, and Spotify, YouTube, Kick and Twitch are shown by the browser itself, inside the overlay, with the account signed in there. No password or cookie is read. Our theme colours and ad blocker do not work in that window.
 - **Discord in the overlay:** your own Discord window moves into the frame and goes back to its place when you close it.

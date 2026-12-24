@@ -8,7 +8,7 @@ body:
     validations: { required: true }
   - type: input
     id: version
-    attributes: { label: "Version / Sürüm", description: "Settings > About / Ayarlar > Hakkında", placeholder: "0.11.0" }
+    attributes: { label: "Version / Sürüm", description: "Settings > About / Ayarlar > Hakkında", placeholder: "0.12.0" }
     validations: { required: true }
   - type: input
     id: pc

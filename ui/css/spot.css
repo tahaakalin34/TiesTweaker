@@ -1,0 +1,61 @@
+/* Spotify in the panel: a small player on its cover, then search and lists */
+.sp{display:flex;flex-direction:column;min-height:0;min-width:0;flex:1}
+.sp[hidden]{display:none}
+.sp-now{position:relative;flex:none;margin:0 20px;padding:18px;border:2px solid var(--line);border-radius:12px;overflow:hidden;background:var(--field);isolation:isolate}
+.sp-back{position:absolute;inset:-30px;z-index:-1;background:center/cover;filter:blur(26px) saturate(1.2);opacity:.38;transition:background-image .4s}
+.sp .music .now{grid-template-columns:116px minmax(0,1fr);gap:2px 18px}
+.sp .music .art{border-radius:8px}
+.sp .music .what{align-self:end}.sp .music .ctl{align-self:start;padding-top:8px}
+.sp .music .what b{display:block;font-size:19px;white-space:nowrap;line-height:1.3}
+.sp .music .what small{display:none}
+.sp .music .ic{width:40px;height:40px;background:none;border-color:transparent}
+.sp .music .ic--main{width:46px;height:46px;border-radius:50%;background:var(--text);color:var(--bg)}
+.sp .music .ic--main svg{fill:currentColor}
+.sp .music :is(.players,.popbox),.sp .music>.msg:empty{display:none}
+.sp .empty-now .what{align-self:center;grid-row:1/3}
+.sp-find{position:relative;flex:none;display:flex;margin:14px 20px 0}
+.sp-find>svg{position:absolute;left:14px;top:50%;width:18px;height:18px;margin-top:-9px;fill:none;stroke:var(--muted);stroke-width:1.75;pointer-events:none}
+.sp .sp-find input{flex:1;max-width:none;min-width:0;height:44px;padding:0 48px 0 42px;font-size:15px}
+.sp-find .ic{position:absolute;right:3px;top:3px;width:38px;height:38px;border-color:transparent;background:none;box-shadow:none}
+.sp :is(.sp-find,.sp-top) .ic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75}
+.sp-top{flex:none;display:flex;align-items:center;gap:10px;min-height:44px;margin:12px 20px 4px}
+.sp-top h3{flex:1;min-width:0;margin:0;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-top .btn{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.sp-top .btn svg{width:14px;height:14px;fill:currentColor}
+.sp [hidden]{display:none}
+.sp-list{flex:1;min-height:0;overflow:auto;padding:0 12px 12px;scrollbar-width:none}
+.sp-list::-webkit-scrollbar{display:none}
+.sp-list h4{margin:18px 8px 6px;font-size:14px;color:var(--soft)}
+.spr{display:flex;align-items:center;border-radius:8px;padding-right:6px}
+.spr-go{flex:1;min-width:0;display:flex;align-items:center;gap:14px;padding:7px 8px;border:0;border-radius:8px;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.spr:hover{background:var(--field)}
+.spr-go span{flex:1;min-width:0;line-height:1.35}
+.spr b,.spr small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spr b{font-size:15px;font-weight:600}.spr small{font-size:13px;color:var(--muted)}
+.spr time{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.spr-pic{flex:none;width:46px;height:46px;display:grid;place-items:center;border-radius:6px;overflow:hidden;background:var(--field);color:var(--soft);font-style:normal;font-weight:600}
+.spr-pic.round{border-radius:50%}.spr-pic img{width:100%;height:100%;object-fit:cover}
+.spr-pic.liked{background:var(--accent);color:var(--on-accent)}.spr-pic svg{width:20px;height:20px;fill:currentColor}
+.spr-n{flex:none;width:28px;text-align:center;font-style:normal;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}.spr-n svg{width:12px;height:12px;fill:currentColor}
+.spr>.ic{width:38px;height:38px;opacity:0;border-radius:50%}.spr>.ic svg{width:14px;height:14px;fill:currentColor}
+.spr:hover>.ic,.spr:focus-within>.ic,.spr>.ic[aria-busy]{opacity:1}
+[data-song][aria-current] :is(b,.spr-n){color:var(--accent)}
+.spr [aria-busy]{animation:spb .7s ease-in-out infinite alternate}.spr--wait .spr-pic,.spr--wait b,.spr--wait small{animation:spb .8s ease-in-out infinite alternate}
+.spr--wait{gap:14px;padding:7px 8px}.spr--wait span{flex:1}.spr--wait b{width:52%;height:13px;border-radius:4px;background:var(--field)}.spr--wait small{width:32%;height:11px;margin-top:7px;border-radius:4px;background:var(--field)}
+@keyframes spb{to{opacity:.4}}
+.sp-say{flex:none;margin:0;padding:0 20px 12px;font-size:14px;color:var(--soft)}.sp-say:empty{display:none}
+.sp--ask :is(.sp-now,.sp-find,.sp-top){display:none}
+.sp-ask{display:grid;gap:10px;padding:28px 12px}.sp-ask h3{margin:0;font-size:19px}.sp-ask p{margin:0 0 10px;color:var(--soft);line-height:1.5}
+.sp-ask .btn{display:flex;align-items:center;gap:12px;justify-content:flex-start}.sp-ask .logo{width:26px;height:26px;border-radius:6px}
+[data-theme="modern"] .sp-now{border:1px solid var(--dash);border-radius:var(--radius);background:none}
+[data-theme="modern"] :is(.spr,.spr-go,.spr-pic:not(.round)){border-radius:var(--radius)}
+@media (prefers-reduced-motion:reduce){.spr [aria-busy],.spr--wait *{animation:none!important}}
+/* the same at the side of the window and in console mode */
+.sp-box{display:flex;flex-direction:column;gap:12px;height:100%;min-height:460px}.sp-box[hidden]{display:none}
+.sp-box>.btn{align-self:flex-start;display:inline-flex;align-items:center;gap:6px}.sp-box>.btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75}
+.sp-box>.sp :is(.sp-now,.sp-find,.sp-top){margin-left:0;margin-right:0}.sp-box>.sp .sp-list{padding:0}
+/* console mode has the width: player and search on the left, lists on the right */
+.two>.sp-box{grid-column:1/-1;width:100%;height:calc(100vh/var(--k,1) - 230px)}
+.two .sp{display:grid;grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr) minmax(0,1.25fr);column-gap:70px}
+.two .sp-now,.two .sp-find,.two .sp-say{grid-column:1}.two .sp-now{grid-row:1}.two .sp-find{grid-row:2}.two .sp-say{grid-row:3;padding:14px 0}
+.two .sp-top{grid-area:1/2;align-self:start;margin-top:0}.two .sp-list{grid-area:1/2/-1/3;margin-top:56px}
+.two .sp--ask{display:block}.two .sp--ask .sp-list{margin:0;max-width:560px}

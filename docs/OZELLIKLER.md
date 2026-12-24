@@ -56,7 +56,7 @@ Biten ve sırada olan her şey. İşaretsiz satırlar henüz yok, birini yapmak 
 
 ### Overlay
 - [x] Oyun üstünde panel: müzik, program başına ses, RAM, sabitlenen uygulamalar
-- [x] Spotify, YouTube, Kick, Twitch ve web, panelin yanındaki çerçevede açılır; sayfa temanın renklerini giyer. Arama, sadece video, geri, küçük pencere ("Oyunda izle") ve tarayıcıda açma üst çubukta
+- [x] Spotify, YouTube, Kick, Twitch ve web, panelin içinde açılır; sayfa temanın renklerini giyer. Arama, sadece video, geri, küçük pencere ("Oyunda izle") ve tarayıcıda açma üst çubukta
 - [x] Köşe göstergesi: ping, RAM, şarkı, saat. FPS yok
 - [x] Çerçevesiz tam ekran: ilk açılışta sorar, oyun başına değişir. Hile korumalı oyunlara dokunmaz
 
@@ -76,6 +76,7 @@ Biten ve sırada olan her şey. İşaretsiz satırlar henüz yok, birini yapmak 
 - [x] uBlock Origin Lite ile reklam engelleme, sekmeler, Google ve Spotify girişi
 - [x] Spotify ayrı profilde ve engelleyicisiz açılır
 - [x] Oturumlar: tanıtımdan sonra bir kez izin ister. Firefox ve akrabalarından sadece bu sitelerin çerezleri kopyalanır. Edge, Chrome gibi oturumlarını kilitleyen tarayıcılarda kilide dokunulmaz: siteyi o tarayıcının kendisi, açık hesapla, overlay'in çerçevesinde gösterir
+- [x] Spotify panelin içinde kendi görünümümüzle: çalan şarkı, çalma listeleri, şarkılar, arama. Seçilen tarayıcı Spotify sayfasını görünmeden çalıştırır; pencere ya da sekme çıkmaz. Yan oynatıcıda ve konsolda da aynı
 - [x] Discord overlay'de: kullanıcının kendi Discord penceresi çerçeveye gelir, kapatınca yerine döner
 
 ### Klipler

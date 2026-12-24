@@ -23,7 +23,7 @@
     <div class="qrow"><div>RAM<small id="ram"></small></div><button type="button" class="btn btn--sm" data-f id="empty">${T`RAM'i boşalt`}</button></div>
     <div class="qrow"><div>${T`Köşe göstergesi`}<small>${T`Oyundayken ping, RAM ve saat`}</small></div>${AL.sw(T('Köşe göstergesi'), prefs.hud, 'data-f id="hud"')}</div></div>
     <footer class="pfoot"><button type="button" class="btn btn--primary" data-f id="back">${T`Oyuna dön`}</button><button type="button" class="btn" data-f id="web">${T`Tarayıcı`}</button><button type="button" class="btn" data-f id="console">${T`Konsol`}</button></footer></aside>`);
-  const fit = () => document.documentElement.style.setProperty('--k', innerHeight / 900); addEventListener('resize', fit); fit();
+  const fit = () => { const s = document.documentElement.style; s.setProperty('--k', innerHeight / 900); s.setProperty('--ph', $('.phead').offsetHeight + 'px'); s.setProperty('--pf', $('.pfoot').offsetHeight + 'px'); }; addEventListener('resize', fit); fit(); { const o = new ResizeObserver(fit); o.observe($('.phead')); o.observe($('.pfoot')); }
   const pins = () => { $('#apps').innerHTML = `<h2>${T`Uygulamalar`}</h2><div class="pins"><button type="button" class="app" data-f data-in="Discord">${AL.logo('Discord')}<span>Discord</span></button>${prefs.pins.filter(p => p.name !== 'Discord').slice(0, 7).map(p => `<button type="button" class="app" data-f data-app="${esc(p.id)}"><i data-icon="${esc(p.id)}">${esc(p.name[0])}</i><span>${esc(p.name)}</span></button>`).join('')}</div>`; AL.icons($('#apps')); };
   AL.paused = true; // nothing is read while the panel is closed
   const say = (t, bad = true) => { const m = $('#player .msg'); m.textContent = String(t || ''); m.classList.toggle('msg--bad', bad); };
@@ -33,7 +33,7 @@
   music = AL.music($('#player'), { big: true, onOpen: () => hide(true), onSong: p => { song = p; stage.song(); }, inside: async (url, name) => { await stage.open(url, name); if (name === 'Spotify') await spotify(); } }); mixer = AL.mixer($('#mixer')); pins();
 
   const pulse = async () => { $('#time').textContent = time(); try { const p = await AL.invoke('pulse'); $('#game').textContent = p.game || 'Ties Tweaker'; $('#stats').textContent = [p.ping == null ? T('İnternet yok') : `${Math.round(p.ping)} ms`, p.battery == null ? '' : T`%${p.battery} pil`].filter(Boolean).join(', '); if (!$('#empty').disabled && !$('#ram').dataset.done) $('#ram').textContent = T`%${p.load} dolu, ${AL.mb(p.availableMb)} boş`; } catch (e) {} };
-  const nav = AL.nav({ scope: () => document.body, back: () => hide(), busy: () => !open, first: () => { const p = $('#player'); return p.classList.contains('empty-now') ? $('[data-src]', p) : $('[data-do=toggle]', p); } });
+  const nav = AL.nav({ scope: () => document.body, back: () => stage.back() || hide(), busy: () => !open, first: () => { if (stage.on) return $('.inside [data-f]:not([data-tab])') || $('.inside [data-f]'); const p = $('#player'); return p.classList.contains('empty-now') ? $('[data-src]', p) : $('[data-do=toggle]', p); } });
   async function hide(keep = false) {
     if (!open) return; open = false; AL.paused = true; stage.wake(false); clearInterval(timer);
     document.body.classList.remove('shown'); AL.sound('back');
@@ -43,7 +43,7 @@
   async function enter(covered) {
     open = true; AL.paused = false; stage.wake(true); delete $('#ram').dataset.done; AL.showMark();
     const w = $('#warn'); w.hidden = !covered; w.textContent = covered ? T('Oyun tam ekranı tamamen kaplıyor, overlay açılınca simge durumuna inmiş olabilir. Oyunun görüntü ayarından "Çerçevesiz" ya da "Borderless" seç.') : '';
-    requestAnimationFrame(() => document.body.classList.add('shown')); AL.sound('tab');
+    fit(); requestAnimationFrame(() => document.body.classList.add('shown')); AL.sound('tab');
     music.refresh().then(() => nav.start()); mixer.refresh(); pulse(); clearInterval(timer); timer = setInterval(pulse, 5000);
     await AL.askBorderless(); if (open) nav.start();
   }

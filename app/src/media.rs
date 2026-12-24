@@ -113,6 +113,9 @@ fn from_windows() -> Result<Vec<Playing>, String> {
     Ok(out)
 }
 
+/// Does this service play in another program right now?
+pub fn plays(site: &str) -> bool { from_windows().unwrap_or_default().iter().any(|p| p.playing && (p.app == site || lock(&KNOWN).as_ref().and_then(|k| k.get(&p.title).copied()).or_else(|| crate::guest::site_of_title(&p.title)) == Some(site))) }
+
 #[tauri::command(async)]
 pub fn media_now(app: AppHandle) -> Result<Vec<Playing>, String> {
     let mut out: Vec<Playing> = browser::playing(&app).into_iter().map(|(label, url, v)| {
@@ -138,6 +141,7 @@ pub fn media_now(app: AppHandle) -> Result<Vec<Playing>, String> {
         }
         out.push(p);
     }
+    if !out.iter().any(|p| p.site == "Spotify") { if let Some(mut p) = crate::spot::now(&app) { if let Some(c) = mixer.iter().find(|c| c.label == p.app) { (p.volume, p.muted) = (Some(c.volume), c.muted); } out.push(p); } }
     out.sort_by_key(|p| (!p.playing, !p.current));
     note(&app, &out);
     ghosts(&mut out);
@@ -198,6 +202,7 @@ fn go_on(app: &AppHandle, site: &str) -> Result<(), String> {
     *lock(&CHOSEN) = (format!("last:{site}"), None);
     if l.app == OWN { return browser::dock_open(app.clone(), url.into(), Some(screens::over(app)), None); }
     if l.app == site { if let Some(a) = crate::apps::list_apps()?.into_iter().find(|a| player_name(&a.name) == site) { crate::apps::launch_app(a.id)?; return Err(tf("{0} açılıyor. Açılınca çal düğmesine bir kez daha bas.", &[&site])); } }
+    if site == "Spotify" && crate::guest::linked().is_some() { return crate::spot::key(app, "play", 0.0); }
     crate::outside::resume(app, site, url, &l.title)
 }
 
@@ -207,6 +212,7 @@ pub fn media_choose(id: String) { *lock(&CHOSEN) = (id, None); }
 #[tauri::command(async)]
 pub fn media_art(app: AppHandle, id: String) -> Option<String> {
     if let Some(l) = id.strip_prefix("tab:") { return browser::picture(&app, l); }
+    if id == "bar:Spotify" { return crate::spot::now_cover(); }
     if let Some(s) = id.strip_prefix("last:") { return with_last(|l| l.get(s).and_then(|l| l.art.clone())); }
     art(&id)
 }
@@ -227,8 +233,10 @@ pub fn media_do(app: AppHandle, id: String, action: String, value: Option<f64>) 
     if let Some(site) = id.strip_prefix("last:") { return if ["play", "toggle"].contains(&action.as_str()) { go_on(&app, site) } else { Err(tr("Önce şarkıyı başlat").into()) }; }
     if outside(&id) { return Err(tr("Testler başka programların müziğine dokunmaz").into()); }
     if let Some(l) = id.strip_prefix("tab:") { return browser::steer(&app, l, &action, value.unwrap_or(0.0)); }
+    let bar = id == "bar:Spotify";
+    if bar && !["volume", "mute"].contains(&action.as_str()) { return crate::spot::key(&app, &action, value.unwrap_or(0.0)); }
     if ["volume", "mute"].contains(&action.as_str()) {
-        let name = player_name(&id);
+        let name = if bar { crate::guest::linked().map(str::to_string).unwrap_or_default() } else { player_name(&id) };
         let c = mixer()?.into_iter().find(|c| c.label == name).ok_or(tr("Bu kaynağın ayrı ses ayarı yok"))?;
         let v = value.unwrap_or(0.0);
         return if action == "mute" { set_volume(c.name, c.volume, v == 1.0) } else { set_volume(c.name, v as f32, false) };
@@ -244,7 +252,7 @@ pub fn media_do(app: AppHandle, id: String, action: String, value: Option<f64>) 
 
 // ---------- shortcuts ----------
 /// Tests run while someone may be listening: they only ever steer our own pages.
-pub fn outside(id: &str) -> bool { crate::quiet() && !id.starts_with("tab:") && !id.starts_with("own:") && player_name(id) != OWN }
+pub fn outside(id: &str) -> bool { crate::quiet() && !id.starts_with("tab:") && !id.starts_with("own:") && !id.starts_with("bar:") && player_name(id) != OWN }
 /// What each family shortcut paused, so the next press brings back exactly that.
 static PAUSED: Mutex<Option<HashMap<String, Vec<String>>>> = Mutex::new(None);
 /// Which family a source belongs to, for the shortcuts that pause just that one.

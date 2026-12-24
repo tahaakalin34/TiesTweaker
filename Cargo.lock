@@ -3013,7 +3013,7 @@ dependencies = [
 
 [[package]]
 name = "ties-tweaker"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "png 0.17.16",
  "serde",

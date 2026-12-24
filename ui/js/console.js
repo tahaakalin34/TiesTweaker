@@ -75,7 +75,8 @@
   // ---------- music ----------
   $('#s-music').innerHTML = `<div class="two"><div class="music music--big" id="player"></div><div class="side"><h2>${T`Ses`}</h2><div class="mixer" id="mixer"></div></div></div>`;
   let art = '';
-  AL.music($('#player'), { big: true, onSong: p => { const t = p ? p.title : ''; if ($('#song').textContent !== t) $('#song').textContent = t; } });
+  const spot = AL.spotIn($('#s-music .two'), [...$('#s-music .two').children], { login: () => AL.invoke('web_open', { url: 'https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F', big: true, own: true }).catch(e => AL.toast(String(e))) });
+  AL.music($('#player'), { big: true, spot: () => spot.open(), onSong: p => { const t = p ? p.title : ''; if ($('#song').textContent !== t) $('#song').textContent = t; } });
   AL.mixer($('#mixer'));
   new MutationObserver(() => { const i = $('#player .art img'); art = i ? i.src : ''; if (tab === 'music') backdrop('m' + art.length + art.slice(-40), art); }).observe($('#player .art'), { childList: true });
 
@@ -105,7 +106,7 @@
       <ul class="rows quick"><li><div><h3>${T`Reklamları engelle`}</h3><p>${T`uBlock Origin Lite ile. Reklam engelleyen hesapları kapattığı için Spotify'da kapalı kalır.`}</p></div>${AL.sw(T('Reklamları engelle'), prefs.blockAds, 'data-f data-pref="blockAds"')}</li>
       <li><div><h3>${T`Girişler`}</h3><p>${T`Google ve Spotify hesabına sitelerin kendi sayfasında girersin, şifreni biz görmeyiz.`}</p></div><button type="button" class="btn btn--sm" data-f id="forget">${T`Tüm hesaplardan çık`}</button></li></ul>`;
   };
-  const web = async url => { AL.sound('ok'); try { await AL.invoke('web_open', { url, big: true }); } catch (e) { AL.sound('error'); AL.toast(String(e)); } };
+  const web = async url => { AL.sound('ok'); if (url.startsWith('https://open.spotify.com')) { go('music', true); if (await spot.open()) return nav.start(); go('web', true); } try { await AL.invoke('web_open', { url, big: true }); } catch (e) { AL.sound('error'); AL.toast(String(e)); } };
 
   // ---------- quick settings ----------
   const drawQuick = () => {
@@ -127,13 +128,13 @@
   // ---------- moving about ----------
   function go(name, quiet) {
     if (name === tab && !quiet) return;
-    tab = name; if (!quiet) AL.sound('tab');
+    if (name !== 'music') spot.out(); tab = name; if (!quiet) AL.sound('tab');
     TABS.forEach(t => { $('#s-' + t).hidden = t !== name; const b = $(`[data-tab=${t}]`); t === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'); });
     if (name === 'apps') drawApps(); if (name === 'web') drawWeb(); if (name === 'quick') drawQuick();
     const g = games[at]; name === 'games' && g ? backdrop('g' + g.id, pic(g.id, true)) : name === 'music' ? backdrop('m' + art.length + art.slice(-40), art) : backdrop('', null);
     document.body.dataset.page = name; hints(); if (!quiet) nav.start();
   }
-  const first = () => tab === 'games' ? $(`[data-game="${at}"]`) : tab === 'music' ? ($('#player').classList.contains('empty-now') ? $('#player [data-src]') : $('#player [data-do=toggle]')) : $('[data-f]', $('#s-' + tab));
+  const first = () => spot.on ? $('.sp-box .sp [data-f]') : tab === 'games' ? $(`[data-game="${at}"]`) : tab === 'music' ? ($('#player').classList.contains('empty-now') ? $('#player [data-src]') : $('#player [data-do=toggle]')) : $('[data-f]', $('#s-' + tab));
   // While a game is in front nobody looks at this screen, so it reads nothing.
   const rest = () => { AL.paused = !!playing && !document.hasFocus(); };
   addEventListener('focus', rest); addEventListener('blur', rest);
@@ -147,7 +148,7 @@
   const nav = AL.nav({
     scope: () => opening ? $('#launch') : $('#scene'), first: () => opening ? $('#unlaunch') : first(), mode: hints,
     busy: () => { if (document.body.classList.contains('booting')) { AL.skipIntro && AL.skipIntro(); return true; } return leaving; },
-    back: () => { if (opening) { AL.sound('back'); endLaunch(); } else if (tab !== 'games') { AL.sound('back'); go('games', true); nav.start(); } else menu(); },
+    back: () => { if (opening) { AL.sound('back'); endLaunch(); } else if (tab === 'music' && spot.on) { AL.sound('back'); spot.back(); nav.start(); } else if (tab !== 'games') { AL.sound('back'); go('games', true); nav.start(); } else menu(); },
     menu: () => menu(), tab: d => { if (!opening) go(TABS[(TABS.indexOf(tab) + d + TABS.length) % TABS.length]); },
     option: () => { if (opening) return; const e = document.activeElement; if (tab === 'games' && games[at]) options(games[at]); else if (e && e.dataset.app) { save({ pins: prefs.pins.filter(p => p.id !== e.dataset.app) }).then(() => { AL.sound('back'); drawApps(); nav.start(); }); } },
     letter: k => { if (tab !== 'games' || opening) return; const l = k.toLocaleLowerCase(LANG.code); for (let i = 1; i <= games.length; i++) { const n = (at + i) % games.length; if (games[n].name.toLocaleLowerCase(LANG.code).startsWith(l)) return nav.show($(`[data-game="${n}"]`)); } }

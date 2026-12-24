@@ -20,7 +20,7 @@
     const r = tube.getBoundingClientRect(), show = on && dock.label && !hidden && !moving && !$('dialog[open]') && !$('.curtain') && !root.hasAttribute('aria-busy');
     const top = $('.side-in').getBoundingClientRect().top, cut = r.top < top - 1; // scrolled under the bar: a view cannot be clipped
     const v = dock.label && dock.wide ? [0, 0, innerWidth, innerHeight] : show && !cut ? [r.left, r.top, r.width, r.height].map(n => Math.round(n)) : [0, 0, 0, 0], key = dock.label + v;
-    if (key !== sent) { sent = key; AL.invoke('dock_place', { x: v[0], y: v[1], w: v[2], h: v[3] }).catch(() => {}); }
+    if (key !== sent) { sent = key; AL.place(v, false, () => { sent = ''; }); }
   }
   setInterval(place, 150); addEventListener('resize', place); new ResizeObserver(place).observe(tube); $('.side-in').addEventListener('scroll', place);
 
@@ -32,7 +32,7 @@
     on = want; el.inert = !on; moving = true; place(); size();
     document.body.classList.toggle('with-side', on); $('#tbMusic .tb-btn').setAttribute('aria-expanded', String(on));
     setTimeout(() => { moving = false; place(); }, AL.reduce ? 0 : 300);
-    if (on) { player.refresh(); $('#sideX').focus({ preventScroll: true }); } else $('#tbMusic .tb-btn').focus({ preventScroll: true });
+    if (!on && spotIn) spotIn.out(); if (on) { player.refresh(); $('#sideX').focus({ preventScroll: true }); } else $('#tbMusic .tb-btn').focus({ preventScroll: true });
   };
   $('#tbMusic .tb-btn').addEventListener('click', () => AL.side(!on)); $('#sideX').addEventListener('click', () => AL.side(false));
   el.addEventListener('keydown', e => { if (e.key === 'Escape') AL.side(false); });
@@ -50,9 +50,10 @@
   const own = p => p && p.id.startsWith('tab:') ? p.id.slice(4) : '';
   const here = () => !!dock.label && !hidden, mine = () => dock.label && (own(song) === dock.label || (dock.plain && song && song.id.startsWith('own:')));
   const b = (act, icon, text) => `<button type="button" class="btn btn--sm" data-act="${act}">${svg(icon)}${text}</button>`, small = (act, icon, text) => `<button type="button" class="ic" data-act="${act}" aria-label="${text}" title="${text}">${svg(icon)}</button>`;
-  let drawn = '';
+  let drawn = '', spotIn;
   function draw() {
     stage.classList.toggle('live', here()); stage.classList.toggle('busy', here() && dock.loading);
+    if (spotIn && spotIn.on) return;
     stage.hidden = !here() && !song; $('span', tube).textContent = here() ? T`${dock.site || dock.title} açılıyor` : '';
     const list = [];
     if (here()) {
@@ -88,7 +89,7 @@
   AL.invoke('dock_state').then(d => { if (!d.over) dock = d; draw(); });
 
   const player = AL.music($('#sideMusic'), {
-    side: true, onArt: src => { paint(src); if (src) { const i = new Image(); i.alt = ''; i.src = src; $('#tbArt').replaceChildren(i); } else $('#tbArt').innerHTML = song ? AL.logo(song.site || song.app) || '' : ''; },
+    side: true, spot: () => spotIn.open(), onArt: src => { paint(src); if (src) { const i = new Image(); i.alt = ''; i.src = src; $('#tbArt').replaceChildren(i); } else $('#tbArt').innerHTML = song ? AL.logo(song.site || song.app) || '' : ''; },
     open: async key => { if (key.startsWith('web:')) { hidden = false; await AL.invoke('dock_open', { url: key.slice(4) }); } else await AL.playFrom(key); },
     onSong: p => {
       song = p; if (!p) { paint(''); $('#tbArt').replaceChildren(); } draw();
@@ -97,5 +98,6 @@
       if (on && here() && !dock.filled && VIDEO.includes(dock.site) && mine() && p.playing) AL.invoke('dock_do', { action: 'watch' }).catch(() => {});
     }
   });
+  spotIn = AL.spotIn($('.side-in'), [stage, acts, $('#sideMusic')], { login: () => AL.invoke('dock_open', { url: 'https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F', own: true }).catch(say) });
   AL.sidePlayer = { get on() { return on; }, get dock() { return dock; }, get song() { return song; } };
 })();

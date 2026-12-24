@@ -93,5 +93,8 @@ window.AL = (function(){
     d.addEventListener('close', () => { const f = Object.fromEntries(new FormData(AL.$('form', d))); d.remove(); done({ v: d.returnValue, f }); });
     document.body.append(d); d.showModal();
   });
+  /** Tells a page's view where to be, one request after the other: a late "out of sight" must not win. `again` = nothing was there yet. */
+  let line = Promise.resolve();
+  AL.place = (v, over, again) => { line = line.then(() => AL.invoke('dock_place', { x: v[0], y: v[1], w: v[2], h: v[3], over })).then(ok => { if (ok === false && v[2]) again(); }, () => { if (v[2]) again(); }); };
   return AL;
 })();

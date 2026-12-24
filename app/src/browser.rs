@@ -289,10 +289,10 @@ pub fn dock_open(app: AppHandle, url: String, over: Option<bool>, own: Option<bo
     let (w, over) = (app.state::<Web>(), over.unwrap_or(false));
     let u = address(&url).ok_or(tr("Bu adres açılamıyor"))?;
     if own != Some(true) {
-        // At the side of the main window there is no frame for another program: there it is a window of its own.
-        if over { if crate::guest::dock(&app, &u)? { if !lock(&w.docked).is_empty() { clear_dock(&app); } w.over.store(true, Relaxed); tell(&app); return Ok(()); } } else if crate::guest::free(&app, &u, false)? { return Ok(()); }
+        // At the side of the main window our own browser shows it; only Discord is a window of its own there.
+        if over { if crate::guest::dock(&app, &u)? { if !lock(&w.docked).is_empty() { clear_dock(&app); } w.over.store(true, Relaxed); tell(&app); return Ok(()); } } else if crate::media::site_of(u.as_str()) == "Discord" && crate::guest::free(&app, &u, false)? { return Ok(()); }
     }
-    if over { crate::guest::leave(""); }
+    if over { crate::guest::leave(&app, ""); }
     {
         let _one = lock(&w.opening);
         if !plain(&u) && Prefs::load().block_ads { if let Err(e) = fetch_blocker(&app) { eprintln!("{e}"); } }
@@ -320,7 +320,7 @@ pub fn dock_open(app: AppHandle, url: String, over: Option<bool>, own: Option<bo
 #[tauri::command(async)]
 pub fn dock_tab(app: AppHandle, label: String, over: Option<bool>) -> Result<(), String> {
     let (w, over) = (app.state::<Web>(), over.unwrap_or(false));
-    if over { crate::guest::leave(""); }
+    if over { crate::guest::leave(&app, ""); }
     let there = is_docked(&app, &label);
     if there && w.over.load(Relaxed) == over { tell(&app); return Ok(()); }
     if !lock(&w.tabs).iter().any(|t| t.label == label) { return Err(tr("Bu sekme kapanmış").into()); }
@@ -471,17 +471,18 @@ pub fn pop_do(app: AppHandle, action: String, value: Option<String>) -> Result<(
 pub fn pop_resized(app: &AppHandle) { pop_layout(app); }
 pub fn pop_closed(app: &AppHandle) { clear_pop(app); tell(app); }
 
-/// Where the page of the main window wants it, in that page's own units. No size = out of sight, still playing.
+/// Where the page of the main window wants it, in that page's own units. No size = out of sight, still playing. False = there was no page to place.
 #[tauri::command(async)]
-pub fn dock_place(app: AppHandle, x: f64, y: f64, w: f64, h: f64, over: Option<bool>) {
+pub fn dock_place(app: AppHandle, x: f64, y: f64, w: f64, h: f64, over: Option<bool>) -> bool {
     let web = app.state::<Web>();
-    if over == Some(true) && crate::guest::front() { return crate::guest::place(&app, x, y, w, h); }
-    if web.over.load(Relaxed) != over.unwrap_or(false) { return; } // the other window has it
+    if over == Some(true) && crate::guest::front() { crate::guest::place(&app, x, y, w, h); return true; }
+    if web.over.load(Relaxed) != over.unwrap_or(false) { return false; } // the other window has it
     let l = lock(&web.docked).clone();
-    let Some(v) = app.get_webview(&l) else { return };
-    if w < 40.0 || h < 40.0 || ![x, y, w, h].iter().all(|n| n.is_finite()) { let _ = v.hide(); return; }
+    let Some(v) = app.get_webview(&l) else { return false };
+    if w < 40.0 || h < 40.0 || ![x, y, w, h].iter().all(|n| n.is_finite()) { let _ = v.hide(); return true; }
     let _ = v.set_position(LogicalPosition::new(x, y)); let _ = v.set_size(LogicalSize::new(w, h)); let _ = v.show();
     if web.room.swap(w as u32, Relaxed) != w as u32 { zoom(&app); }
+    true
 }
 /// Runs a script the way a click would, which a page asks for before it lets a video fill its window.
 fn as_click(v: &tauri::Webview, js: &str) {
@@ -704,7 +705,7 @@ fn switch(app: &AppHandle, on: bool) {
         })));
     });
 }
-fn curl(args: &[&str]) -> Result<Vec<u8>, String> {
+pub fn curl(args: &[&str]) -> Result<Vec<u8>, String> {
     let exe = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into()) + r"\System32\curl.exe";
     let o = Command::new(exe).args(["-sfL", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "5", "-A", "TiesTweaker"]).args(args).creation_flags(0x0800_0000).output().map_err(|e| e.to_string())?;
     if o.status.success() { Ok(o.stdout) } else { Err(tr("Reklam engelleyici indirilemedi, internetini kontrol et").into()) }

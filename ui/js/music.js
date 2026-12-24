@@ -69,7 +69,7 @@
       }
     }
     async function read() {
-      try { list = await AL.invoke('media_now'); } catch (e) { list = []; }
+      try { list = await AL.invoke('media_now'); if (opts.only) list = list.filter(p => p.site === opts.only); } catch (e) { list = []; }
       const p = cur(); el.classList.toggle('empty-now', !p);
       places(); live();
       const [b, s, small] = [q('.what b'), q('.what span'), q('.what small')];
@@ -113,6 +113,7 @@
     async function open(s, alt) {
       const live = alive(s), music = !WATCH.includes(s.name);
       if (opts.inside && s.web && !alt) return opts.inside(s.web, s.name);
+      if (opts.spot && s.name === 'Spotify' && !alt && await opts.spot()) return;
       if (opts.inside && s.app && alt) { await AL.playFrom(s.key); if (opts.onOpen) opts.onOpen(); return; }
       if (!alt && live && music) { await AL.invoke('media_choose', { id: live.id }); return read(); }
       if (!alt && s.app) { await AL.playFrom(s.key); if (opts.onOpen) opts.onOpen(); return; }
@@ -156,7 +157,7 @@
     }
     AL.on('pop', p => { if (!stop) box(p); }); AL.invoke('pop_state').then(box).catch(() => {});
     if (opts.big) q('.now').insertAdjacentHTML('afterend', `<button type="button" class="btn btn--sm pip" data-f data-pip hidden>${AL.PIP}${T`Küçük pencerede izle`}</button>`);
-    const loop = async () => { if (stop) return; if (!document.hidden && !AL.paused) await read(); timer = setTimeout(loop, opts.mini ? 3000 : 1000); };
+    const loop = async () => { if (stop) return; if (!document.hidden && !AL.paused && (!opts.when || opts.when())) await read(); timer = setTimeout(loop, opts.mini ? 3000 : 1000); };
     loop();
     return { refresh: read, act, stop: () => { stop = true; clearTimeout(timer); } };
   };

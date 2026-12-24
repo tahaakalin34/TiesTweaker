@@ -35,7 +35,7 @@ pub fn app_id(w: isize) -> Option<String> {
     unsafe { let s: IPropertyStore = SHGetPropertyStoreForWindow(HWND(w as _)).ok()?; s.GetValue(&PROPERTYKEY { fmtid: GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3), pid: 5 }).ok().map(|v| v.to_string()) }
 }
 
-fn with_ui<T: Send>(f: impl FnOnce(&IUIAutomation, &IUIAutomationTreeWalker) -> Option<T> + Send) -> Option<T> {
+pub fn with_ui<T: Send>(f: impl FnOnce(&IUIAutomation, &IUIAutomationTreeWalker) -> Option<T> + Send) -> Option<T> {
     std::thread::scope(|s| s.spawn(|| unsafe {
         let ok = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
         let r = (|| { let ui: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok()?; let walk = ui.ControlViewWalker().ok()?; f(&ui, &walk) })();
